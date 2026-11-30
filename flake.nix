@@ -14,10 +14,13 @@
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = import nixpkgs { inherit system; };
+        pinentryEnv = pkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
+          MOBI521_PINENTRY_PROGRAM = "${pkgs.pinentry-qt}/bin/pinentry-qt";
+        };
       in {
         packages.default = pkgs.rustPlatform.buildRustPackage {
           pname = "mobi521";
-          version = "0.7.2";
+          version = "0.7.3";
 
           src = ./.;
 
@@ -26,6 +29,8 @@
           };
 
           cargoBuildFlags = [ "-p" "mobi521" ];
+
+          env = pinentryEnv;
 
           nativeBuildInputs = with pkgs; [
             pkg-config
@@ -70,7 +75,7 @@
           '';
         };
 
-        devShells.default = pkgs.mkShell {
+        devShells.default = pkgs.mkShell ({
           inputsFrom = [ self.packages.${system}.default ];
           nativeBuildInputs = [
             pkgs.pkg-config
@@ -110,6 +115,6 @@
             echo "  wasm-pack build crates/wasm --target web --out-dir ../../web/pkg"
             echo "  cd crates/python && maturin develop --release"
           '';
-        };
+        } // pinentryEnv);
       });
 }

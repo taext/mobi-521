@@ -2,6 +2,12 @@
 
 All notable changes to mobi-521 will be documented in this file.
 
+## [0.7.3] - 2026-12-01
+
+### Fixed
+
+- The Linux Nix package and builds from `nix develop` can open graphical Pinentry directly from the Nix store.
+
 ## [0.7.2] - 2026-11-30
 
 ### Added

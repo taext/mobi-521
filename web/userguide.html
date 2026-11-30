@@ -406,7 +406,7 @@
 <header>
   <div class="container">
     <h1>mobi-521 User Guide</h1>
-    <p>Encrypt, decrypt, sign, and verify with mobi-521 v0.7.2.</p>
+    <p>Encrypt, decrypt, sign, and verify with mobi-521 v0.7.3.</p>
     <div class="breadcrumb">
       <a href="https://v1d.dk/mobi-521">Home</a>
       <span>›</span>
@@ -872,7 +872,7 @@ mobi521 --passphrase identity.m521 -o identity-protected.m521
 
 # Print just the corresponding public key
 mobi521 public-key -i identity-protected.m521</code></pre>
-      <p>The CLI unlocks protected identities in memory for <code>decrypt</code>, <code>sign</code>, <code>public-key</code>, and <code>export-pdf</code>. It opens a passphrase dialog when a graphical Pinentry is available on <code>PATH</code> (<code>pinentry-gnome3</code>, <code>pinentry-qt</code>, or <code>pinentry-gtk-2</code> on Linux, <code>pinentry-mac</code> on macOS). Otherwise, it prompts in the terminal. The protected output path must be new. Converting a plain identity leaves the original private key file on disk. Check that you can decrypt with your protected copy before deciding what to do with the original.</p>
+      <p>The CLI unlocks protected identities in memory for <code>decrypt</code>, <code>sign</code>, <code>public-key</code>, and <code>export-pdf</code>. On Linux, the Nix package and builds from <code>nix develop</code> use the graphical Pinentry supplied by the flake. Other builds can use a graphical Pinentry on <code>PATH</code> (<code>pinentry-gnome3</code>, <code>pinentry-qt</code>, or <code>pinentry-gtk-2</code> on Linux, <code>pinentry-mac</code> on macOS). If no dialog is available, the CLI prompts in the terminal. The protected output path must be new. Converting a plain identity leaves the original private key file on disk. Check that you can decrypt with your protected copy before deciding what to do with the original.</p>
       <p>Protection uses Argon2id and XChaCha20-Poly1305. Use a strong passphrase because anyone with the protected identity can try guesses offline. Keep a backup of the identity and a way to recover its passphrase.</p>
       <p>Protected key generation conflicts with QR and PDF flags. If you export a PDF later, the card contains the unlocked private key in plain text and as a QR code. Treat the PDF and any printed copies as private keys.</p>
     </section>
@@ -1465,7 +1465,7 @@ docker build -f Dockerfile.web -t mobi521-web .</code></pre>
 <footer>
   <div class="container">
     <p>
-      mobi-521 v0.7.2 — Built with Rust 🦀 — MIT Licensed
+      mobi-521 v0.7.3 — Built with Rust 🦀 — MIT Licensed
     </p>
     <p style="margin-top: 0.5rem;">
       <a href="https://v1d.dk/mobi-521">Home</a> ·

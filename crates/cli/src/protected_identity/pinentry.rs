@@ -19,7 +19,8 @@ pub(super) fn prompt() -> Result<Option<Zeroizing<String>>, &'static str> {
         return Ok(None);
     };
 
-    for program in programs {
+    let packaged_program = option_env!("MOBI521_PINENTRY_PROGRAM");
+    for program in packaged_program.into_iter().chain(programs.iter().copied()) {
         if let Some(response) = request_passphrase(program) {
             if let Some(passphrase) = parse_response(&response)? {
                 return Ok(Some(passphrase));

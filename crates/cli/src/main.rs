@@ -20,7 +20,7 @@ mod server;
 #[command(
     name = "mobi521",
     about = "P-521 ECC encryption (ECDH + ChaCha20-Poly1305)",
-    version = concat!(env!("CARGO_PKG_VERSION"), "  -  by textdave.com 26-11-30"),
+    version = concat!(env!("CARGO_PKG_VERSION"), "  -  by textdave.com 26-12-01"),
     args_conflicts_with_subcommands = true,
     help_template = "{name} {version}\n{about}\n\n{usage-heading} {usage}\n\n{all-args}"
 )]

@@ -1,4 +1,4 @@
-# mobi-521 v0.7.2
+# mobi-521 v0.7.3
 
 <img src="web/mobi-521-logo-samurai.png" alt="mobi-521 logo" width="400" align="left" style="margin-right: 16px;">
 
@@ -142,10 +142,12 @@ mobi521 decrypt -i identity-protected.m521 encrypted.m521 -o plaintext.txt
 ```
 
 The CLI unlocks the identity in memory. On a desktop, it opens a passphrase
-dialog if a graphical Pinentry is available on `PATH` (`pinentry-gnome3`,
-`pinentry-qt`, or `pinentry-gtk-2` on Linux, `pinentry-mac` on macOS).
-Otherwise, it prompts in the terminal. The `public-key` command writes just the
-derived public key to stdout, ready to use with `encrypt -r`.
+dialog. On Linux, the Nix package and builds from `nix develop` use the
+Pinentry supplied by the flake. Other builds can find a graphical Pinentry on
+`PATH` (`pinentry-gnome3`, `pinentry-qt`, or `pinentry-gtk-2` on Linux,
+`pinentry-mac` on macOS). If no dialog is available, the CLI prompts in the
+terminal. The `public-key` command writes just the derived public key to stdout,
+ready to use with `encrypt -r`.
 
 The protected output must be a new file. Protecting an existing identity
 leaves the source file in place. The format uses Argon2id and XChaCha20-Poly1305.
