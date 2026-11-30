@@ -70,14 +70,19 @@ enum Command {
         dual_keys: bool,
     },
 
-    /// Encrypt a file or stdin for a recipient
+    /// Encrypt a file, stdin, or the clipboard for a recipient
+    ///
+    /// Run `mobi521 encrypt` without arguments in a terminal to encrypt the
+    /// clipboard in place using the default recipient. If the clipboard is
+    /// unavailable, input and output fall back to stdin and stdout. Piped
+    /// input uses stdin and stdout.
     Encrypt {
         /// Recipient's public key (mobi521...). If omitted, uses the key in
         /// ~/.config/mobi521/default-recipient (or $XDG_CONFIG_HOME/mobi521/default-recipient).
         #[arg(short = 'r', long, value_name = "PUBKEY")]
         recipient: Option<String>,
 
-        /// Write ciphertext to FILE (default: stdout)
+        /// Write ciphertext to FILE
         #[arg(short = 'o', long, value_name = "FILE")]
         output: Option<PathBuf>,
 
@@ -85,11 +90,11 @@ enum Command {
         #[arg(long)]
         no_armor: bool,
 
-        /// Encrypt a string directly instead of reading from file/stdin
+        /// Encrypt a string directly
         #[arg(short = 'm', long, value_name = "TEXT", conflicts_with = "input")]
         message: Option<String>,
 
-        /// Input file (default: stdin)
+        /// Input file
         #[arg(value_name = "FILE")]
         input: Option<PathBuf>,
     },
