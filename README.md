@@ -1,6 +1,6 @@
 # mobi-521 v0.7.1
 
-<img src="mobi-521-logo-kawaii.png" alt="mobi-521 logo" width="400" align="left" style="margin-right: 16px;">
+<img src="web/mobi-521-logo-samurai.png" alt="mobi-521 logo" width="400" align="left" style="margin-right: 16px;">
 
 **mobi-521** is a tin-foil-strength cryptography protocol and tool for encrypting and signing files with P-521 elliptic-curve cryptography. It comes with handy defaults and a few extras. Run `mobi521 encrypt` with no arguments to encrypt your clipboard in place once you’ve configured a default recipient, export printable PDF key cards, or use the Python bindings or optional HTTP API. Run the WebAssembly app fully locally or open it [online](https://159.89.109.4/).
 
