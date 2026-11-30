@@ -1070,6 +1070,46 @@ fn encrypt_uses_default_recipient_from_config() {
 // ============================================================================
 
 #[test]
+fn decrypt_uses_configured_identity_and_allows_an_explicit_override() {
+    let tmp = TempDir::new().unwrap();
+    let config_dir = tmp.path().join("mobi521");
+    fs::create_dir_all(&config_dir).unwrap();
+    let identity_path = config_dir.join("identity.m521");
+
+    mobi521()
+        .args(["keygen", "-o"])
+        .arg(&identity_path)
+        .assert()
+        .success();
+    let (public_key, secret_key) =
+        parse_identity_file(&fs::read_to_string(&identity_path).unwrap());
+    let ciphertext = mobi521()
+        .args(["encrypt", "-r", &public_key, "-m", "default identity"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+
+    mobi521()
+        .env("XDG_CONFIG_HOME", tmp.path())
+        .arg("decrypt")
+        .write_stdin(ciphertext.clone())
+        .assert()
+        .success()
+        .stdout("default identity");
+
+    fs::write(&identity_path, "").unwrap();
+    mobi521()
+        .env("XDG_CONFIG_HOME", tmp.path())
+        .args(["decrypt", "-i", &secret_key])
+        .write_stdin(ciphertext)
+        .assert()
+        .success()
+        .stdout("default identity");
+}
+
+#[test]
 fn encrypt_decrypt_via_stdin_stdout() {
     let tmp = TempDir::new().unwrap();
     let identity_path = tmp.path().join("test.identity");

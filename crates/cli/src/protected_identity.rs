@@ -8,6 +8,9 @@ use rand_core::{OsRng, RngCore};
 use std::{error::Error, io::Write, path::Path};
 use zeroize::Zeroizing;
 
+#[cfg(unix)]
+mod pinentry;
+
 const MAGIC: &str = "mobi521-protected-identity/";
 const HEADER: &str = "mobi521-protected-identity/v1";
 const SALT_LEN: usize = 16;
@@ -38,6 +41,10 @@ pub fn protect(contents: &str) -> Result<String, Box<dyn Error>> {
 
 pub fn unlock(contents: &str) -> Result<Zeroizing<String>, Box<dyn Error>> {
     let body = decode(contents)?;
+    #[cfg(unix)]
+    if let Some(passphrase) = pinentry::prompt()? {
+        return open(&body, &passphrase);
+    }
     let passphrase = prompt("Identity passphrase: ")?;
     open(&body, &passphrase)
 }

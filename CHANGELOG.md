@@ -2,6 +2,13 @@
 
 All notable changes to mobi-521 will be documented in this file.
 
+## [0.7.2] - 2026-11-30
+
+### Added
+
+- `mobi521 decrypt` uses `identity.m521` from the configuration directory by default and can decrypt the clipboard in place.
+- The CLI uses graphical Pinentry to unlock protected identities on supported desktops when available, with a terminal prompt as a fallback.
+
 ## [0.7.1] - 2026-11-30
 
 ### Changed

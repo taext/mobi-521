@@ -4,7 +4,7 @@ use clap_complete::{generate, Shell};
 use std::{
     fs,
     io::{self, Read, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process,
 };
 use arboard::Clipboard;
@@ -99,17 +99,21 @@ enum Command {
         input: Option<PathBuf>,
     },
 
-    /// Decrypt a file or stdin using an identity (private key)
+    /// Decrypt a file, stdin, or the clipboard using an identity (private key)
+    ///
+    /// Run `mobi521 decrypt` in a terminal to decrypt the clipboard in place
+    /// using the default identity. Piped input uses stdin and stdout.
     Decrypt {
-        /// Identity file (plain or passphrase-protected) or raw private key string
-        #[arg(short = 'i', long, value_name = "FILE")]
-        identity: String,
+        /// Identity file or raw private key. Defaults to identity.m521 in
+        /// $XDG_CONFIG_HOME/mobi521 (or ~/.config/mobi521).
+        #[arg(short = 'i', long, value_name = "IDENTITY")]
+        identity: Option<String>,
 
-        /// Write plaintext to FILE (default: stdout)
+        /// Write plaintext to FILE
         #[arg(short = 'o', long, value_name = "FILE")]
         output: Option<PathBuf>,
 
-        /// Input file (default: stdin)
+        /// Input file
         #[arg(value_name = "FILE")]
         input: Option<PathBuf>,
     },
@@ -339,8 +343,10 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             output,
             input,
         } => {
-            // Accept either a path to a key file, or the raw key string
-            let secret_key = resolve_identity(&identity)?;
+            let secret_key = match identity {
+                Some(identity) => resolve_identity(&identity)?,
+                None => default_identity()?,
+            };
             // Only use clipboard if no input file AND stdin is a TTY (not piped)
             let use_clipboard = input.is_none() && std::io::IsTerminal::is_terminal(&std::io::stdin());
             let ciphertext = read_input(input)?;
@@ -520,17 +526,18 @@ fn resolve_sig(s: &str) -> Result<String, Box<dyn std::error::Error>> {
     }
 }
 
-/// Return the default recipient public key from ~/.config/mobi521/default-recipient
-/// (or $XDG_CONFIG_HOME/mobi521/default-recipient).
-fn default_recipient() -> Result<String, Box<dyn std::error::Error>> {
-    let config_dir = if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME") {
-        PathBuf::from(xdg).join("mobi521")
+fn config_dir() -> Result<PathBuf, Box<dyn std::error::Error>> {
+    let base = if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME").filter(|p| !p.is_empty()) {
+        PathBuf::from(xdg)
     } else {
-        let home = std::env::var("HOME")
-            .map_err(|_| "HOME environment variable not set")?;
-        PathBuf::from(home).join(".config").join("mobi521")
+        let home = std::env::var_os("HOME").ok_or("HOME environment variable not set")?;
+        PathBuf::from(home).join(".config")
     };
-    let path = config_dir.join("default-recipient");
+    Ok(base.join("mobi521"))
+}
+
+fn default_recipient() -> Result<String, Box<dyn std::error::Error>> {
+    let path = config_dir()?.join("default-recipient");
     if !path.exists() {
         return Err(format!(
             "no --recipient given and no default recipient found\n\
@@ -547,23 +554,45 @@ fn default_recipient() -> Result<String, Box<dyn std::error::Error>> {
     Ok(key)
 }
 
+fn default_identity() -> Result<Zeroizing<String>, Box<dyn std::error::Error>> {
+    let path = config_dir()?.join("identity.m521");
+    read_identity_file(&path).map_err(|err| {
+        if err
+            .downcast_ref::<io::Error>()
+            .is_some_and(|err| err.kind() == io::ErrorKind::NotFound)
+        {
+            format!(
+                "no --identity given and no default identity found at '{}'",
+                path.display()
+            )
+            .into()
+        } else {
+            err
+        }
+    })
+}
+
 /// Resolve an identity argument: either a path to a key file or a raw key string.
 fn resolve_identity(s: &str) -> Result<Zeroizing<String>, Box<dyn std::error::Error>> {
-    let path = PathBuf::from(s);
+    let path = Path::new(s);
     if path.exists() {
-        let contents = Zeroizing::new(fs::read_to_string(&path)?);
-        let contents = if protected_identity::is_protected(&contents) {
-            protected_identity::unlock(&contents)?
-        } else {
-            contents
-        };
-        identity_key(&contents)
-            .map(|key| Zeroizing::new(key.to_owned()))
-            .ok_or_else(|| format!("no key found in identity file '{}'", s).into())
+        read_identity_file(path)
     } else {
         // Treat as a raw key string
         Ok(Zeroizing::new(s.to_owned()))
     }
+}
+
+fn read_identity_file(path: &Path) -> Result<Zeroizing<String>, Box<dyn std::error::Error>> {
+    let contents = Zeroizing::new(fs::read_to_string(path)?);
+    let contents = if protected_identity::is_protected(&contents) {
+        protected_identity::unlock(&contents)?
+    } else {
+        contents
+    };
+    identity_key(&contents)
+        .map(|key| Zeroizing::new(key.to_owned()))
+        .ok_or_else(|| format!("no key found in identity file '{}'", path.display()).into())
 }
 
 fn identity_key(contents: &str) -> Option<&str> {
@@ -717,7 +746,7 @@ complete -c mobi521 -f
 # Subcommands
 complete -c mobi521 -n "__fish_use_subcommand" -a keygen -d "Generate a new P-521 key pair"
 complete -c mobi521 -n "__fish_use_subcommand" -a encrypt -d "Encrypt a file or stdin"
-complete -c mobi521 -n "__fish_use_subcommand" -a decrypt -d "Decrypt a file or stdin"
+complete -c mobi521 -n "__fish_use_subcommand" -a decrypt -d "Decrypt a file, stdin, or the clipboard"
 complete -c mobi521 -n "__fish_use_subcommand" -a sign -d "Sign a file or stdin"
 complete -c mobi521 -n "__fish_use_subcommand" -a verify -d "Verify a signature"
 complete -c mobi521 -n "__fish_use_subcommand" -a export-pdf -d "Export printable key card PDF"

@@ -1,4 +1,4 @@
-# mobi-521 v0.7.1
+# mobi-521 v0.7.2
 
 <img src="web/mobi-521-logo-samurai.png" alt="mobi-521 logo" width="400" align="left" style="margin-right: 16px;">
 
@@ -17,6 +17,7 @@
     - [Command help](#command-help)
     - [Passphrase-protected identities](#passphrase-protected-identities)
   - [Default Recipient](#default-recipient)
+  - [Default Identity](#default-identity)
   - [API Server](#api-server)
   - [WASM API](#wasm-api)
   - [Python API](#python-api)
@@ -140,10 +141,11 @@ mobi521 sign -i identity-protected.m521 document.txt -o document.sig
 mobi521 decrypt -i identity-protected.m521 encrypted.m521 -o plaintext.txt
 ```
 
-The CLI prompts in the terminal and unlocks the identity in memory. The
-`public-key` command writes just the derived public key to stdout, ready to use
-with `encrypt -r`. This command and passphrase protection are available in
-builds from this checkout.
+The CLI unlocks the identity in memory. On a desktop, it opens a passphrase
+dialog if a graphical Pinentry is available on `PATH` (`pinentry-gnome3`,
+`pinentry-qt`, or `pinentry-gtk-2` on Linux, `pinentry-mac` on macOS).
+Otherwise, it prompts in the terminal. The `public-key` command writes just the
+derived public key to stdout, ready to use with `encrypt -r`.
 
 The protected output must be a new file. Protecting an existing identity
 leaves the source file in place. The format uses Argon2id and XChaCha20-Poly1305.
@@ -168,7 +170,7 @@ When you omit `-r`, the CLI reads a public key from
 an existing plain or passphrase-protected identity.
 
 ```bash
-config_dir="${XDG_CONFIG_HOME-$HOME/.config}/mobi521"
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mobi521"
 mkdir -p "$config_dir"
 
 # Use the path to your identity
@@ -178,8 +180,24 @@ pubkey=$(mobi521 public-key -i identity.m521) &&
 mobi521 encrypt diary.txt -o diary.txt.m521
 ```
 
-Use `-r` to select a different recipient. Decryption requires `-i` with an
-identity file or a raw private key.
+Use `-r` to select a different recipient.
+
+### Default Identity
+
+Save your identity as `identity.m521` in the same configuration directory as
+`default-recipient`. To create the default file from an existing plain identity
+and protect it with a passphrase:
+
+```bash
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mobi521"
+mkdir -p "$config_dir"
+mobi521 --passphrase /path/to/identity.m521 -o "$config_dir/identity.m521"
+```
+
+In a terminal, copy the armored ciphertext and run `mobi521 decrypt`. After
+unlocking the identity, the command puts the plaintext on your clipboard. With
+piped input, it reads stdin and writes stdout. Use `-i` to override the default
+identity.
 
 ### API Server
 

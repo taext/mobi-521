@@ -406,7 +406,7 @@
 <header>
   <div class="container">
     <h1>mobi-521 User Guide</h1>
-    <p>Encrypt, decrypt, sign, and verify with mobi-521 v0.7.1.</p>
+    <p>Encrypt, decrypt, sign, and verify with mobi-521 v0.7.2.</p>
     <div class="breadcrumb">
       <a href="https://v1d.dk/mobi-521">Home</a>
       <span>›</span>
@@ -872,7 +872,7 @@ mobi521 --passphrase identity.m521 -o identity-protected.m521
 
 # Print just the corresponding public key
 mobi521 public-key -i identity-protected.m521</code></pre>
-      <p>The CLI prompts in the terminal and unlocks protected identities in memory for <code>decrypt</code>, <code>sign</code>, <code>public-key</code>, and <code>export-pdf</code>. The protected output path must be new. Converting a plain identity leaves the original private key file on disk. Check that you can decrypt with your protected copy before deciding what to do with the original.</p>
+      <p>The CLI unlocks protected identities in memory for <code>decrypt</code>, <code>sign</code>, <code>public-key</code>, and <code>export-pdf</code>. It opens a passphrase dialog when a graphical Pinentry is available on <code>PATH</code> (<code>pinentry-gnome3</code>, <code>pinentry-qt</code>, or <code>pinentry-gtk-2</code> on Linux, <code>pinentry-mac</code> on macOS). Otherwise, it prompts in the terminal. The protected output path must be new. Converting a plain identity leaves the original private key file on disk. Check that you can decrypt with your protected copy before deciding what to do with the original.</p>
       <p>Protection uses Argon2id and XChaCha20-Poly1305. Use a strong passphrase because anyone with the protected identity can try guesses offline. Keep a backup of the identity and a way to recover its passphrase.</p>
       <p>Protected key generation conflicts with QR and PDF flags. If you export a PDF later, the card contains the unlocked private key in plain text and as a QR code. Treat the PDF and any printed copies as private keys.</p>
     </section>
@@ -983,8 +983,9 @@ mobi521 encrypt -r mobi521...
       <pre><code>mobi521 decrypt -i "MOBI521-SECRET-KEY1..." encrypted.m521 -o plaintext.txt</code></pre>
 
       <h3>Decrypt from Clipboard</h3>
+      <p>Save your <a href="#configuration">default identity</a>, then run this in a terminal.</p>
       <pre><code># Copy encrypted text to clipboard, then:
-mobi521 decrypt -i identity.m521
+mobi521 decrypt
 
 # Decrypted plaintext is now in clipboard</code></pre>
 
@@ -1157,12 +1158,12 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory web</code></pre>
     <section id="configuration">
       <h2>Configuration</h2>
       <p>When you omit <code>-r</code>, the CLI reads the public key in <code>$XDG_CONFIG_HOME/mobi521/default-recipient</code>. If <code>XDG_CONFIG_HOME</code> is unset, it uses <code>~/.config/mobi521/default-recipient</code>.</p>
-      <pre><code>config_dir="${XDG_CONFIG_HOME-$HOME/.config}/mobi521"
+      <pre><code>config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mobi521"
 mkdir -p "$config_dir"
 public_key=$(mobi521 public-key -i identity.m521) &amp;&amp;
   printf '%s\n' "$public_key" &gt; "$config_dir/default-recipient"
 mobi521 encrypt diary.txt -o diary.txt.m521</code></pre>
-      <p>Use <code>-r</code> to override the default. Decryption and signing require an explicit <code>-i</code> identity. See <a href="#python">Python</a> for the wrapper's separate key lookup.</p>
+      <p>Use <code>-r</code> to override the default recipient. When you omit <code>-i</code>, <code>decrypt</code> uses <code>identity.m521</code> in the same configuration directory. The identity can be plain or passphrase-protected. Use <code>-i</code> to select a different identity. Signing requires an explicit <code>-i</code>. See <a href="#python">Python</a> for the wrapper's separate key lookup.</p>
     </section>
 
     <section id="python">
@@ -1464,7 +1465,7 @@ docker build -f Dockerfile.web -t mobi521-web .</code></pre>
 <footer>
   <div class="container">
     <p>
-      mobi-521 v0.7.1 — Built with Rust 🦀 — MIT Licensed
+      mobi-521 v0.7.2 — Built with Rust 🦀 — MIT Licensed
     </p>
     <p style="margin-top: 0.5rem;">
       <a href="https://v1d.dk/mobi-521">Home</a> ·
