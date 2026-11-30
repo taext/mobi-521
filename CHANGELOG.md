@@ -2,6 +2,12 @@
 
 All notable changes to mobi-521 will be documented in this file.
 
+## [0.7.1] - 2026-11-30
+
+### Changed
+
+- Updated the README introduction to highlight clipboard encryption, printable PDF key cards, Python bindings, the WebAssembly app, and the optional HTTP API.
+
 ## [0.7.0] - 2026-11-30
 
 ### Added
