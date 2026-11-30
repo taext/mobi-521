@@ -106,6 +106,23 @@ fn keygen_with_qr_shows_qr_codes() {
         .stderr(predicate::str::contains("Private Key QR Code"));
 }
 
+#[test]
+fn public_key_derives_from_the_private_key_in_an_identity_file() {
+    let generated = mobi521().arg("keygen").assert().success();
+    let contents = std::str::from_utf8(&generated.get_output().stdout).unwrap();
+    let (public_key, secret_key) = parse_identity_file(contents);
+    let tmp = TempDir::new().unwrap();
+    let identity_path = tmp.path().join("key.m521");
+    fs::write(&identity_path, format!("# public key: stale\n{secret_key}\n")).unwrap();
+
+    mobi521()
+        .args(["public-key", "-i"])
+        .arg(&identity_path)
+        .assert()
+        .success()
+        .stdout(format!("{public_key}\n"));
+}
+
 // ============================================================================
 // Encrypt/Decrypt roundtrip tests
 // ============================================================================
@@ -985,7 +1002,11 @@ fn version_shows_version() {
         .arg("--version")
         .assert()
         .success()
-        .stdout(predicate::str::contains("0.6")); // Matches 0.6.x
+        .stdout(predicate::str::starts_with(concat!(
+            "mobi521 ",
+            env!("CARGO_PKG_VERSION"),
+            " "
+        )));
 }
 
 #[test]

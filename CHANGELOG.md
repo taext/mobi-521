@@ -2,6 +2,17 @@
 
 All notable changes to mobi-521 will be documented in this file.
 
+## [0.7.0] - 2026-11-30
+
+### Added
+
+- The CLI can protect new or existing identity files with a passphrase using Argon2id and XChaCha20-Poly1305. Signing and decryption unlock these files in memory.
+- `mobi521 public-key -i <identity>` derives the public key from a plain or passphrase-protected identity.
+
+### Fixed
+
+- The README shows the supported help syntax and a working setup for the CLI's default recipient.
+
 ## [0.6.3] - 2026-04-15
 
 ### Added

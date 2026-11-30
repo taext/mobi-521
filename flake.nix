@@ -17,7 +17,7 @@
       in {
         packages.default = pkgs.rustPlatform.buildRustPackage {
           pname = "mobi521";
-          version = "0.6.2";
+          version = "0.7.0";
 
           src = ./.;
 

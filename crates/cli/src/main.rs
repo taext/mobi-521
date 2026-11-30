@@ -1,4 +1,4 @@
-use mobi521_core::keys::{encode_public_key, encode_secret_key, KeyPair};
+use mobi521_core::keys::{decode_secret_key, encode_public_key, encode_secret_key, KeyPair};
 use clap::{CommandFactory, Parser, Subcommand};
 use clap_complete::{generate, Shell};
 use std::{
@@ -8,7 +8,9 @@ use std::{
     process,
 };
 use arboard::Clipboard;
+use zeroize::Zeroizing;
 
+mod protected_identity;
 mod qr;
 mod pdf;
 #[cfg(feature = "server")]
@@ -19,9 +21,18 @@ mod server;
     name = "mobi521",
     about = "P-521 ECC encryption (ECDH + ChaCha20-Poly1305)",
     version = concat!(env!("CARGO_PKG_VERSION"), "  -  by textdave.com 26-04-15"),
+    args_conflicts_with_subcommands = true,
     help_template = "{name} {version}\n{about}\n\n{usage-heading} {usage}\n\n{all-args}"
 )]
 struct Cli {
+    /// Protect an existing identity file with a passphrase
+    #[arg(long, value_name = "IDENTITY", requires = "output")]
+    passphrase: Option<PathBuf>,
+
+    /// Write the protected identity to a new file
+    #[arg(short, long, value_name = "FILE", requires = "passphrase")]
+    output: Option<PathBuf>,
+
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -33,6 +44,10 @@ enum Command {
         /// Write the identity (private key) to this file instead of stdout
         #[arg(short = 'o', long, value_name = "FILE")]
         output: Option<PathBuf>,
+
+        /// Protect the new identity with a passphrase
+        #[arg(long, conflicts_with_all = ["qr", "card_pdf"])]
+        passphrase: bool,
 
         /// Display QR codes as ASCII art in the terminal
         #[arg(long)]
@@ -81,8 +96,7 @@ enum Command {
 
     /// Decrypt a file or stdin using an identity (private key)
     Decrypt {
-        /// Identity file containing the private key (MOBI521-SECRET-KEY-...)
-        /// or the raw bech32 key string
+        /// Identity file (plain or passphrase-protected) or raw private key string
         #[arg(short = 'i', long, value_name = "FILE")]
         identity: String,
 
@@ -97,7 +111,7 @@ enum Command {
 
     /// Sign a file or stdin with an identity (private key)
     Sign {
-        /// Identity file or raw private key string
+        /// Identity file (plain or passphrase-protected) or raw private key string
         #[arg(short = 'i', long, value_name = "IDENTITY")]
         identity: String,
 
@@ -123,6 +137,13 @@ enum Command {
         /// Input file that was signed (default: stdin)
         #[arg(value_name = "FILE")]
         input: Option<PathBuf>,
+    },
+
+    /// Print the public key for an identity
+    PublicKey {
+        /// Identity file (plain or passphrase-protected) or raw private key string
+        #[arg(short = 'i', long, value_name = "IDENTITY")]
+        identity: String,
     },
 
     /// Export a printable key card PDF from an existing identity
@@ -181,6 +202,17 @@ fn main() {
 }
 
 fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
+    if let (Some(input), Some(output)) = (cli.passphrase, cli.output) {
+        let contents = Zeroizing::new(fs::read_to_string(&input)?);
+        if protected_identity::is_protected(&contents) {
+            return Err("identity file is already passphrase protected".into());
+        }
+        let key = identity_key(&contents).ok_or("no key found in identity file")?;
+        decode_secret_key(key)?;
+        let protected = protected_identity::protect(&contents)?;
+        protected_identity::write_new(&output, &protected)?;
+        return Ok(());
+    }
     let command = match cli.command {
         Some(cmd) => cmd,
         None => {
@@ -190,20 +222,40 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     };
 
     match command {
-        Command::Keygen { output, qr, qr_png, card_pdf, single_card, dual_keys } => {
+        Command::Keygen {
+            output,
+            passphrase,
+            qr,
+            qr_png,
+            card_pdf,
+            single_card,
+            dual_keys,
+        } => {
             let kp = KeyPair::generate();
             let pub_str = encode_public_key(&kp.public);
-            let sec_str = encode_secret_key(&kp.secret);
+            let sec_str = Zeroizing::new(encode_secret_key(&kp.secret));
 
-            let content = format!(
+            let content = Zeroizing::new(format!(
                 "# mobi-521 identity file\n# public key: {}\n{}\n",
-                pub_str, sec_str
-            );
+                pub_str, *sec_str
+            ));
+
+            if passphrase {
+                let protected = protected_identity::protect(&content)?;
+                if let Some(path) = output {
+                    protected_identity::write_new(&path, &protected)?;
+                    eprintln!("Identity written to: {}", path.display());
+                } else {
+                    io::stdout().write_all(protected.as_bytes())?;
+                }
+                eprintln!("Public key:  {}", pub_str);
+                return Ok(());
+            }
 
             match output {
                 Some(path) => {
                     let actual_path = find_available_path(&path);
-                    fs::write(&actual_path, &content)?;
+                    fs::write(&actual_path, content.as_bytes())?;
                     eprintln!("Public key:  {}", pub_str);
                     if actual_path != path {
                         eprintln!("Identity written to: {} (original existed)", actual_path.display());
@@ -327,14 +379,17 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             }
         }
 
+        Command::PublicKey { identity } => {
+            let secret = decode_secret_key(&resolve_identity(&identity)?)?;
+            writeln!(io::stdout(), "{}", encode_public_key(&secret.public_key()))?;
+        }
+
         Command::ExportPdf {
             identity,
             output,
             single_card,
             dual_keys,
         } => {
-            use mobi521_core::keys::{decode_secret_key, encode_public_key, encode_secret_key, KeyPair};
-
             // Resolve identity (file path or raw key string)
             let sec_str = resolve_identity(&identity)?;
 
@@ -488,22 +543,29 @@ fn default_recipient() -> Result<String, Box<dyn std::error::Error>> {
 }
 
 /// Resolve an identity argument: either a path to a key file or a raw key string.
-fn resolve_identity(s: &str) -> Result<String, Box<dyn std::error::Error>> {
+fn resolve_identity(s: &str) -> Result<Zeroizing<String>, Box<dyn std::error::Error>> {
     let path = PathBuf::from(s);
     if path.exists() {
-        // Read the file and extract the first non-comment, non-empty line
-        let contents = fs::read_to_string(&path)?;
-        for line in contents.lines() {
-            let line = line.trim();
-            if !line.is_empty() && !line.starts_with('#') {
-                return Ok(line.to_string());
-            }
-        }
-        Err(format!("no key found in identity file '{}'", s).into())
+        let contents = Zeroizing::new(fs::read_to_string(&path)?);
+        let contents = if protected_identity::is_protected(&contents) {
+            protected_identity::unlock(&contents)?
+        } else {
+            contents
+        };
+        identity_key(&contents)
+            .map(|key| Zeroizing::new(key.to_owned()))
+            .ok_or_else(|| format!("no key found in identity file '{}'", s).into())
     } else {
         // Treat as a raw key string
-        Ok(s.to_string())
+        Ok(Zeroizing::new(s.to_owned()))
     }
+}
+
+fn identity_key(contents: &str) -> Option<&str> {
+    contents
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#'))
 }
 
 /// Try to read from clipboard using wl-paste (Wayland).
@@ -785,7 +847,7 @@ mod tests {
     fn resolve_identity_returns_raw_key_if_not_file() {
         let key = "MOBI521-SECRET-KEY1notafile";
         let result = resolve_identity(key).unwrap();
-        assert_eq!(result, key);
+        assert_eq!(*result, key);
     }
 
     #[test]
@@ -797,7 +859,7 @@ mod tests {
         fs::write(&path, content).unwrap();
 
         let result = resolve_identity(path.to_str().unwrap()).unwrap();
-        assert_eq!(result, "MOBI521-SECRET-KEY1abc123");
+        assert_eq!(*result, "MOBI521-SECRET-KEY1abc123");
     }
 
     #[test]
@@ -809,7 +871,7 @@ mod tests {
         fs::write(&path, content).unwrap();
 
         let result = resolve_identity(path.to_str().unwrap()).unwrap();
-        assert_eq!(result, "MOBI521-SECRET-KEY1abc");
+        assert_eq!(*result, "MOBI521-SECRET-KEY1abc");
     }
 
     #[test]

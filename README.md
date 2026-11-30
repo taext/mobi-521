@@ -1,4 +1,4 @@
-# mobi-521 v0.6.3
+# mobi-521 v0.7.0
 
 <img src="mobi-521-logo-kawaii.png" alt="mobi-521 logo" width="400" align="left" style="margin-right: 16px;">
 
@@ -14,7 +14,9 @@ A file encryption tool inspired by [age](https://age-encryption.org/), rebuilt o
 - [Quick Start](#quick-start)
   - [Installation](#installation)
   - [Basic Usage](#basic-usage)
-  - [Default Keys](#default-keys)
+    - [Command help](#command-help)
+    - [Passphrase-protected identities](#passphrase-protected-identities)
+  - [Default Recipient](#default-recipient)
   - [API Server](#api-server)
   - [WASM API](#wasm-api)
   - [Python API](#python-api)
@@ -32,7 +34,7 @@ A file encryption tool inspired by [age](https://age-encryption.org/), rebuilt o
 | Key derivation | HKDF-SHA512 |
 | Symmetric encryption | ChaCha20-Poly1305 (STREAM construction, 64 KiB chunks) |
 | Signing | ECDSA-P521-SHA512 (hedged nonce) |
-| Key encoding | Bech32m (`mobi521…` public · `MOBI521-SECRET-KEY-…` private) |
+| Key encoding | Bech32m (`mobi5211…` public · `MOBI521-SECRET-KEY1…` private) |
 
 The STREAM chunked construction means truncated ciphertexts always fail authentication — a chopped-off file cannot be decrypted as if it were complete.
 
@@ -60,20 +62,28 @@ docker run --rm mobi521 --help
 
 **From source:**
 ```bash
-cargo build --release -p mobi521
+cargo build --release -p mobi521  # PNG QR codes and PDF key cards
+./target/release/mobi521 --help
 
-# Without API server (8.8 MB instead of 15 MB):
-cargo build --release -p mobi521 --no-default-features --features "qr-png,pdf"
-
-# Minimal build (no server, no QR PNG, no PDF):
+# Minimal build, with ASCII QR codes
 cargo build --release -p mobi521 --no-default-features
 ```
 
-**Web UI:** Try online at [https://159.89.109.4/](https://159.89.109.4/) or run locally:
+The examples below use `mobi521` on `PATH`. After a source build, you can
+also run `./target/release/mobi521` from the repository root or `./mobi521`
+from `target/release`.
+
+You can [try the Web UI online](https://159.89.109.4/). The current IP-based
+HTTPS URL may show a browser certificate warning.
+
+Build and run the Web UI locally with Docker.
+
 ```bash
 docker build -f Dockerfile.web -t mobi521-web .
-docker run --rm -p 8080:80 -p 8443:443 mobi521-web
+docker run --rm -p 127.0.0.1:8443:443 mobi521-web
 ```
+
+Open `https://localhost:8443/`. The local image generates a self-signed TLS certificate.
 
 ### Basic Usage
 
@@ -100,6 +110,47 @@ mobi521 sign -i identity.m521 document.txt -o document.sig
 mobi521 verify -p mobi521... -s document.sig document.txt
 ```
 
+Replace `mobi521...` with the recipient's public key for encryption or the
+signer's public key for verification. You can derive the public key for your own
+identity with `mobi521 public-key -i identity.m521`.
+
+#### Command help
+
+```bash
+mobi521 --help
+mobi521 decrypt --help
+mobi521 help decrypt
+```
+
+From `target/release`, use `./mobi521 decrypt --help` or `./mobi521 help decrypt`.
+In `mobi521 decrypt help`, the word `help` is treated as the input filename.
+
+#### Passphrase-protected identities
+
+```bash
+# Generate a protected identity (omit -o to write it to stdout)
+mobi521 keygen --passphrase -o new-identity.m521
+
+# Protect an existing identity
+mobi521 --passphrase identity.m521 -o identity-protected.m521
+
+# Use the protected identity directly
+mobi521 public-key -i identity-protected.m521
+mobi521 sign -i identity-protected.m521 document.txt -o document.sig
+mobi521 decrypt -i identity-protected.m521 encrypted.m521 -o plaintext.txt
+```
+
+The CLI prompts in the terminal and unlocks the identity in memory. The
+`public-key` command writes just the derived public key to stdout, ready to use
+with `encrypt -r`. This command and passphrase protection are available in
+builds from this checkout.
+
+The protected output must be a new file. Protecting an existing identity
+leaves the source file in place. The format uses Argon2id and XChaCha20-Poly1305.
+Use a strong passphrase, since someone holding the file can try guesses offline.
+Passphrase-protected key generation cannot be combined with QR or PDF export
+options, which include the private key in plaintext.
+
 **Features:**
 - Clipboard integration (Wayland/X11/macOS/Windows)
 - QR codes for keys (ASCII terminal + optional PNG export)
@@ -107,55 +158,42 @@ mobi521 verify -p mobi521... -s document.sig document.txt
 - Default recipient configuration (`~/.config/mobi521/default-recipient`)
 - Stdin/stdout piping support
 
-**📚 See the [User Guide](web/userguide.html) for detailed documentation on all features.**
+**📚 See the [User Guide](web/userguide.html) for more CLI and Web UI examples.**
 
-### Default Keys
+### Default Recipient
 
-Most encryption tools require you to specify keys every time. mobi-521 supports **default keys** so you can encrypt without flags:
-
-```bash
-# Instead of this every time:
-mobi521 encrypt -r mobi5211q... diary.txt
-
-# Just do this:
-mobi521 encrypt diary.txt
-```
-
-**How it works:** mobi-521 looks for your default public key in these locations (first match wins):
-
-| Priority | Location | Use case |
-|----------|----------|----------|
-| 1 | `MOBI521_PUBKEY` env var | CI/CD, scripts, temporary override |
-| 2 | `~/.config/mobi521/default-recipient` | Personal default (recommended) |
-
-**Setup (one time):**
+When you omit `-r`, the CLI reads a public key from
+`$XDG_CONFIG_HOME/mobi521/default-recipient` or, if `XDG_CONFIG_HOME` is unset,
+`~/.config/mobi521/default-recipient`. To set your own key as the default, use
+an existing plain or passphrase-protected identity.
 
 ```bash
-# Generate a keypair
-mobi521 keygen -o ~/.config/mobi521/identity
+config_dir="${XDG_CONFIG_HOME-$HOME/.config}/mobi521"
+mkdir -p "$config_dir"
 
-# Save public key as default recipient
-grep "^mobi5211" ~/.config/mobi521/identity > ~/.config/mobi521/default-recipient
+# Use the path to your identity
+pubkey=$(mobi521 public-key -i identity.m521) &&
+  printf '%s\n' "$pubkey" > "$config_dir/default-recipient"
+
+mobi521 encrypt diary.txt -o diary.txt.m521
 ```
 
-Now `mobi521 encrypt file.txt` encrypts to yourself automatically.
-
-**Why this design?** Most personal encryption is *self-encryption* — protecting your own files, backups, and notes. The "recipient" is usually future-you. Default keys remove friction for the common case while still allowing explicit `-r` for sharing with others.
-
-**For decryption**, you always need to specify your identity file with `-i` (private keys should never be "default" for security reasons).
+Use `-r` to select a different recipient. Decryption requires `-i` with an
+identity file or a raw private key.
 
 ### API Server
 
-> **Note:** The API server is opt-in at build time. Default builds exclude it for a smaller binary (8.8 MB vs 15 MB). Build with `cargo build --release -p mobi521 --features server` to enable.
-
-Start a local HTTP/HTTPS API server:
+Build the optional API server with the `server` feature. It binds to
+`127.0.0.1` by default.
 
 ```bash
-# HTTP
-mobi521 serve --port 8080
+cargo build --release -p mobi521 --features server
 
-# HTTPS (with TLS)
-mobi521 serve --port 8443 --cert cert.pem --key key.pem
+# HTTP
+./target/release/mobi521 serve --port 8080
+
+# HTTPS (alternative to the HTTP command above)
+./target/release/mobi521 serve --port 8443 --cert cert.pem --key key.pem
 ```
 
 **Endpoints:**
@@ -164,14 +202,15 @@ mobi521 serve --port 8443 --cert cert.pem --key key.pem
 |--------|----------|-------------|
 | GET | `/api/health` | Health check |
 | POST | `/api/keygen` | Generate keypair |
-| POST | `/api/encrypt` | Encrypt plaintext |
-| POST | `/api/decrypt` | Decrypt ciphertext |
+| POST | `/api/encrypt` | Encrypt UTF-8 text and return ASCII-armored ciphertext |
+| POST | `/api/decrypt` | Decrypt ASCII-armored ciphertext and return UTF-8 text |
 | POST | `/api/sign` | Sign message |
 | POST | `/api/verify` | Verify signature |
 
 **Example:**
 ```bash
 curl -X POST http://localhost:8080/api/keygen
+# Replace mobi521... with the publicKey from the keygen response
 curl -X POST http://localhost:8080/api/encrypt \
   -H "Content-Type: application/json" \
   -d '{"recipient":"mobi521...", "plaintext":"Hello"}'
@@ -190,10 +229,10 @@ wasm-pack build crates/wasm --target web --out-dir ../../web/pkg
 | Function | Parameters | Returns |
 |----------|------------|---------|
 | `keygen()` | — | `{ publicKey, privateKey }` |
-| `encrypt(pubkey, data)` | bech32 pubkey, `Uint8Array` | ASCII-armored string |
-| `decrypt(privkey, data)` | bech32 privkey, `Uint8Array` | `Uint8Array` |
-| `sign(privkey, message)` | bech32 privkey, `Uint8Array` | base64 signature |
-| `verify(pubkey, message, sig)` | bech32 pubkey, `Uint8Array`, base64 | `true` or throws |
+| `encrypt(pubkey, data)` | Bech32m pubkey, `Uint8Array` | ASCII-armored string |
+| `decrypt(privkey, data)` | Bech32m privkey, `Uint8Array` of armored or binary ciphertext | `Uint8Array` |
+| `sign(privkey, message)` | Bech32m privkey, `Uint8Array` | base64 signature |
+| `verify(pubkey, message, sig)` | Bech32m pubkey, `Uint8Array`, base64 signature | `true` or throws |
 
 **Example:**
 ```javascript
@@ -220,7 +259,8 @@ verify(publicKey, message, signature); // true or throws
 
 ### Python API
 
-Native Python bindings via PyO3. Build with:
+Build the native PyO3 bindings from the repository root with `maturin`
+installed and a Python virtual environment active.
 
 ```bash
 cd crates/python
@@ -250,32 +290,33 @@ armored = mobi521.armor(ciphertext)
 raw = mobi521.dearmor(armored)
 ```
 
-**Pythonic wrapper** (`mobi521_ext`) with pathlib-style API and context managers:
+Run these examples from `crates/python`, which contains the `mobi521_ext` wrapper.
 
 ```python
-from mobi521_ext import EncryptedPath, open as eopen, encrypt_to, decrypt_from
+from mobi521_ext import EncryptedPath, decrypt_from, encrypt_to, keygen, open as eopen
 
-# Pathlib-style (uses default keys from config)
-p = EncryptedPath("diary.m521")
+kp = keygen()
+
+# Pathlib-style
+p = EncryptedPath("diary.m521", pubkey=kp.public_key, privkey=kp.private_key)
 p.write_text("Mine hemmeligheder")
 print(p.read_text())
 
 # Context managers
-with eopen("config.m521", "w") as f:
+with eopen("config.m521", "w", pubkey=kp.public_key) as f:
     f.write("api_key=secret")
 
-with eopen("config.m521", "r") as f:
+with eopen("config.m521", "r", privkey=kp.private_key) as f:
     print(f.read())
 
 # One-liners
-encrypt_to("note.m521", "quick encryption")
-content = decrypt_from("note.m521")
-
-# Explicit keys
-p = EncryptedPath("shared.m521", pubkey="mobi5211q...", privkey="MOBI521-SECRET-KEY1...")
+encrypt_to("note.m521", "quick encryption", pubkey=kp.public_key)
+content = decrypt_from("note.m521", privkey=kp.private_key)
 ```
 
-**Key discovery** (same as CLI):
+The Python wrapper checks its environment variables first. It then reads raw
+Bech32m keys from the files below. A nonempty `XDG_CONFIG_HOME` replaces
+`~/.config` in these paths.
 
 | Function | Env var | Config file |
 |----------|---------|-------------|
@@ -283,6 +324,9 @@ p = EncryptedPath("shared.m521", pubkey="mobi5211q...", privkey="MOBI521-SECRET-
 | `load_default_privkey()` | `MOBI521_PRIVKEY` | `~/.config/mobi521/default-identity` |
 
 ## File format
+
+The CLI writes ASCII armor by default. With `encrypt --no-armor`, it writes
+the binary format below. `decrypt` accepts both.
 
 ```
 m521.app/encrypted/v3\n
@@ -302,7 +346,9 @@ base_nonce (12 bytes)
 || ChaCha20-Poly1305(final_chunk) # ≤ 64 KiB + 16-byte tag, final nonce
 ```
 
-Per-chunk nonce = `base_nonce XOR (counter[8..12] || final_flag[7])`.
+The chunk nonce starts with `base_nonce`. XOR byte 7 with `0x01` for the
+final chunk and XOR bytes 8–11 with the big-endian 32-bit chunk index,
+starting at zero. Byte indices are zero-based.
 
 ## Workspace layout
 
@@ -323,7 +369,7 @@ web/           — single-page browser UI (keygen / encrypt / decrypt / sign / v
 
 ## Documentation
 
-- **[User Guide](web/userguide.html)** — Complete feature reference, CLI/Web UI usage, troubleshooting
+- **[User Guide](web/userguide.html)** — CLI and Web UI usage and troubleshooting
 - **[Landing Page](web/landing.html)** — Project overview, features, installation methods
 - **[Changelog](CHANGELOG.md)** — Version history and breaking changes
 - **[Web App](https://159.89.109.4/)** — Try mobi-521 in your browser (runs locally via WebAssembly)
