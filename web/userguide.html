@@ -406,7 +406,7 @@
 <header>
   <div class="container">
     <h1>mobi-521 User Guide</h1>
-    <p>Complete reference for all features</p>
+    <p>Encrypt, decrypt, sign, and verify with mobi-521 v0.7.1.</p>
     <div class="breadcrumb">
       <a href="https://v1d.dk/mobi-521">Home</a>
       <span>›</span>
@@ -422,10 +422,12 @@
       <h3>Contents</h3>
       <ul>
         <li><a href="#overview">Overview</a></li>
+        <li><a href="#quick-start">Quick Start</a></li>
         <li><a href="#installation">Installation</a></li>
         <li><a href="#cli">Command-Line Interface</a></li>
         <li><a href="#piping">Piping & Shell</a></li>
         <li><a href="#keygen">Key Generation</a></li>
+        <li><a href="#protected-identities">Passphrase Protection</a></li>
         <li><a href="#qr-codes">QR Code Features</a></li>
         <li><a href="#encryption">Encryption</a></li>
         <li><a href="#decryption">Decryption</a></li>
@@ -433,6 +435,9 @@
         <li><a href="#signing">Digital Signatures</a></li>
         <li><a href="#web-ui">Web UI</a></li>
         <li><a href="#configuration">Configuration</a></li>
+        <li><a href="#python">Python</a></li>
+        <li><a href="#wasm">JavaScript / WebAssembly</a></li>
+        <li><a href="#http-api">HTTP API</a></li>
         <li><a href="#file-format">File Format</a></li>
         <li><a href="#security">Security Considerations</a></li>
         <li><a href="#troubleshooting">Troubleshooting</a></li>
@@ -471,6 +476,21 @@
       </ul>
     </section>
 
+    <section id="quick-start">
+      <h2>Quick Start</h2>
+      <p>Run this example in a fresh directory using Bash. Share your public key so people can encrypt files for you or verify your signatures. Keep the identity file private.</p>
+      <pre><code>mobi521 keygen --passphrase -o identity.m521
+public_key=$(mobi521 public-key -i identity.m521)
+printf '%s\n' 'Hello, mobi-521' &gt; hello.txt
+mobi521 encrypt -r "$public_key" hello.txt -o hello.txt.m521
+mobi521 decrypt -i identity.m521 hello.txt.m521 -o recovered.txt
+cmp hello.txt recovered.txt
+mobi521 sign -i identity.m521 hello.txt -o hello.sig
+mobi521 verify -p "$public_key" -s hello.sig hello.txt</code></pre>
+      <p>A successful <code>cmp</code> prints nothing. To send a file to someone else, use their public key with <code>encrypt -r</code>. Confirm public keys through a trusted channel before using them.</p>
+      <p>For a browser walkthrough, see <a href="#web-ui">Web UI</a>.</p>
+    </section>
+
     <!-- ── INSTALLATION ─────────────────────────────────────────────────── -->
     <section id="installation">
       <h2>Installation</h2>
@@ -490,7 +510,7 @@
           <tr>
             <td>Linux x86_64</td>
             <td><code>mobi521-linux-x86_64.tar.gz</code></td>
-            <td>Static binary (musl), works on all distros incl. NixOS</td>
+            <td>Static musl binary</td>
           </tr>
           <tr>
             <td>Linux ARM64</td>
@@ -510,7 +530,7 @@
         </tbody>
       </table>
 
-      <pre><code># Linux/macOS: Extract and run
+      <pre><code># Linux x86_64 example. Substitute the archive for your platform.
 tar -xzf mobi521-linux-x86_64.tar.gz
 ./mobi521 --help
 
@@ -536,15 +556,15 @@ cargo build --release -p mobi521</code></pre>
       <pre><code>docker build -t mobi521 .
 docker run --rm mobi521 --help
 
-# Mount a directory to work with files
+# Set public_key to the recipient's public key, then mount the current directory
 docker run --rm -v "$PWD":/data mobi521 \
-    encrypt -r &lt;pubkey&gt; /data/plaintext.txt -o /data/out.m521</code></pre>
+    encrypt -r "$public_key" /data/plaintext.txt -o /data/out.m521</code></pre>
 
       <h3>With Docker (Web UI)</h3>
       <pre><code>docker build -f Dockerfile.web -t mobi521-web .
-docker run --rm -p 8080:80 -p 8443:443 mobi521-web
+docker run --rm -p 127.0.0.1:8443:443 mobi521-web
 
-# Open: https://localhost:8443</code></pre>
+# Open https://localhost:8443. The container uses a self-signed certificate.</code></pre>
 
       <h3>From Source</h3>
       <pre><code>git clone https://github.com/taext/mobi-521.git
@@ -564,7 +584,7 @@ cargo build --release -p mobi521 --no-default-features</code></pre>
     <!-- ── CLI ──────────────────────────────────────────────────────────── -->
     <section id="cli">
       <h2>Command-Line Interface</h2>
-      <p>The mobi-521 CLI provides six main commands:</p>
+      <p>Run <code>mobi521</code> from your PATH, or use <code>./target/release/mobi521</code> from the repository root after a source build. On Windows, use <code>mobi521.exe</code>.</p>
 
       <table>
         <thead>
@@ -595,8 +615,20 @@ cargo build --release -p mobi521 --no-default-features</code></pre>
             <td>Verify a digital signature</td>
           </tr>
           <tr>
+            <td><code>public-key</code></td>
+            <td>Derive the public key from an identity</td>
+          </tr>
+          <tr>
             <td><code>export-pdf</code></td>
             <td>Generate key card PDF from existing identity</td>
+          </tr>
+          <tr>
+            <td><code>completions</code></td>
+            <td>Generate a shell completion script</td>
+          </tr>
+          <tr>
+            <td><code>serve</code></td>
+            <td>Run the optional HTTP API server</td>
           </tr>
         </tbody>
       </table>
@@ -612,8 +644,12 @@ mobi521 encrypt -h     # Encryption options
 mobi521 decrypt -h     # Decryption options
 mobi521 sign -h        # Signing options
 mobi521 verify -h      # Verification options
-mobi521 export-pdf -h  # PDF export options</code></pre>
+mobi521 export-pdf -h  # PDF export options
+mobi521 help decrypt   # Alternative help syntax
+mobi521 completions --help</code></pre>
       <p>Use <code>-h</code> or <code>--help</code> after any subcommand to see all flags, arguments, and usage examples for that specific command.</p>
+
+      <p>For Bash, run <code>source &lt;(mobi521 completions bash)</code> to enable completions in the current shell.</p>
 
       <h3 id="piping">Piping & Shell Integration</h3>
       <p>mobi-521 fully supports Unix pipes. When data is piped in, it automatically reads from stdin and writes to stdout (bypassing clipboard):</p>
@@ -694,7 +730,7 @@ mobi521 keygen
 
 # Output:
 # Public key: mobi521...
-# MOBI521-SECRET-KEY-...</code></pre>
+# MOBI521-SECRET-KEY1...</code></pre>
 
       <h3>Save to File</h3>
       <pre><code># Write private key to file, print public key to stderr
@@ -798,7 +834,7 @@ mobi521 keygen --card-pdf keycard.pdf --dual-keys</code></pre>
 mobi521 export-pdf --identity identity.m521
 
 # From raw key string
-mobi521 export-pdf --identity "MOBI521-SECRET-KEY-..."
+mobi521 export-pdf --identity "MOBI521-SECRET-KEY1..."
 
 # Custom output filename
 mobi521 export-pdf --identity identity.m521 -o backup-card.pdf
@@ -809,7 +845,7 @@ mobi521 export-pdf --identity identity.m521 --single-card</code></pre>
       <p>The <code>export-pdf</code> command accepts the same identity formats as <code>decrypt</code> and <code>sign</code>:</p>
       <ul>
         <li>Path to an identity file containing the private key</li>
-        <li>Raw private key string starting with <code>MOBI521-SECRET-KEY-</code></li>
+        <li>Raw private key string starting with <code>MOBI521-SECRET-KEY1</code></li>
       </ul>
 
       <div class="callout callout-info">
@@ -820,10 +856,25 @@ mobi521 export-pdf --identity identity.m521 --single-card</code></pre>
       <h3>Key Format</h3>
       <ul>
         <li><strong>Public keys</strong> start with <code>mobi521</code> (lowercase)</li>
-        <li><strong>Private keys</strong> start with <code>MOBI521-SECRET-KEY-</code> (uppercase)</li>
+        <li><strong>Private keys</strong> start with <code>MOBI521-SECRET-KEY1</code> (uppercase)</li>
         <li>Both use Bech32m encoding with built-in checksums</li>
         <li>Keys are fixed-length and self-describing</li>
       </ul>
+    </section>
+
+    <section id="protected-identities">
+      <h2>Passphrase Protection</h2>
+      <pre><code># Create a protected identity
+mobi521 keygen --passphrase -o new-identity.m521
+
+# Protect an existing plain identity
+mobi521 --passphrase identity.m521 -o identity-protected.m521
+
+# Print just the corresponding public key
+mobi521 public-key -i identity-protected.m521</code></pre>
+      <p>The CLI prompts in the terminal and unlocks protected identities in memory for <code>decrypt</code>, <code>sign</code>, <code>public-key</code>, and <code>export-pdf</code>. The protected output path must be new. Converting a plain identity leaves the original private key file on disk. Check that you can decrypt with your protected copy before deciding what to do with the original.</p>
+      <p>Protection uses Argon2id and XChaCha20-Poly1305. Use a strong passphrase because anyone with the protected identity can try guesses offline. Keep a backup of the identity and a way to recover its passphrase.</p>
+      <p>Protected key generation conflicts with QR and PDF flags. If you export a PDF later, the card contains the unlocked private key in plain text and as a QR code. Treat the PDF and any printed copies as private keys.</p>
     </section>
 
     <!-- ── QR CODES ─────────────────────────────────────────────────────── -->
@@ -874,6 +925,10 @@ mobi521 keygen --qr --qr-png identity</code></pre>
       <h3>Encrypt a File</h3>
       <pre><code>mobi521 encrypt -r mobi521... plaintext.txt -o encrypted.m521</code></pre>
 
+      <h3>Encrypt a Short Message</h3>
+      <pre><code>mobi521 encrypt -r "$public_key" -m "Hello" -o message.m521</code></pre>
+      <p>Command arguments may appear in shell history or process listings. For sensitive text, use a file, redirected stdin, or the interactive clipboard workflow.</p>
+
       <h3>Encrypt from stdin</h3>
       <pre><code>echo "secret message" | mobi521 encrypt -r mobi521... -o secret.m521</code></pre>
 
@@ -884,13 +939,7 @@ mobi521 encrypt -r mobi521...
 # Encrypted output is now in clipboard</code></pre>
 
       <h3>Using Default Recipient</h3>
-      <p>Set a default recipient to avoid typing <code>-r</code> every time:</p>
-      <pre><code># Set up once
-mkdir -p ~/.config/mobi521
-echo "mobi521..." &gt; ~/.config/mobi521/default-recipient
-
-# Then encrypt without -r
-mobi521 encrypt secret.txt -o secret.m521</code></pre>
+      <p>Set up a <a href="#configuration">default recipient</a> to encrypt without specifying <code>-r</code>.</p>
 
       <h3>Output Options</h3>
       <table>
@@ -906,7 +955,7 @@ mobi521 encrypt secret.txt -o secret.m521</code></pre>
             <td>Write ciphertext to file</td>
           </tr>
           <tr>
-            <td>No <code>-o</code>, no input file</td>
+            <td>No <code>-o</code>, no input file, interactive stdin</td>
             <td>Clipboard → Clipboard</td>
           </tr>
           <tr>
@@ -915,6 +964,8 @@ mobi521 encrypt secret.txt -o secret.m521</code></pre>
           </tr>
         </tbody>
       </table>
+
+      <p>Encryption defaults to ASCII armor. Use <code>--no-armor -o encrypted.m521</code> for raw binary. Decryption accepts either format. Encryption, decryption, and signing with <code>-o</code> can overwrite the destination. Choose a separate output path.</p>
 
       <h3>File Extension</h3>
       <p>Encrypted files use the <code>.m521</code> extension by convention. The file format is described in the <a href="#file-format">File Format</a> section.</p>
@@ -929,7 +980,7 @@ mobi521 encrypt secret.txt -o secret.m521</code></pre>
       <pre><code>mobi521 decrypt -i identity.m521 encrypted.m521 -o plaintext.txt</code></pre>
 
       <h3>Decrypt with Raw Key String</h3>
-      <pre><code>mobi521 decrypt -i "MOBI521-SECRET-KEY-..." encrypted.m521 -o plaintext.txt</code></pre>
+      <pre><code>mobi521 decrypt -i "MOBI521-SECRET-KEY1..." encrypted.m521 -o plaintext.txt</code></pre>
 
       <h3>Decrypt from Clipboard</h3>
       <pre><code># Copy encrypted text to clipboard, then:
@@ -944,20 +995,16 @@ mobi521 decrypt -i identity.m521
       <p>Identity files contain a private key and optionally a comment with the public key:</p>
       <pre><code># mobi-521 identity file
 # public key: mobi521...
-MOBI521-SECRET-KEY-...</code></pre>
+MOBI521-SECRET-KEY1...</code></pre>
       <p>The <code>-i</code> flag accepts either:</p>
       <ul>
-        <li>A path to an identity file</li>
-        <li>A raw private key string starting with <code>MOBI521-SECRET-KEY-</code></li>
+        <li>A path to a plain or <a href="#protected-identities">passphrase-protected</a> identity file</li>
+        <li>A raw private key string starting with <code>MOBI521-SECRET-KEY1</code></li>
       </ul>
 
       <h3>Binary vs Text Output</h3>
-      <p>mobi-521 automatically detects whether decrypted data is UTF-8 text or binary:</p>
-      <ul>
-        <li><strong>UTF-8 text</strong>: Displayed as-is in terminal or clipboard</li>
-        <li><strong>Binary data</strong>: Displayed as hex dump (first 256 bytes) in terminal, full binary in clipboard</li>
-      </ul>
-      <p>Always use <code>-o</code> to save binary files to preserve exact bytes.</p>
+      <p>The CLI writes raw plaintext bytes to a file or stdout. Clipboard support for binary data varies by platform. Use <code>-o</code> for binary files or pipe stdout directly into another program.</p>
+      <p>Prefer an identity file to passing a private key as an argument, where it may appear in shell history or process listings.</p>
     </section>
 
     <!-- ── CLIPBOARD ────────────────────────────────────────────────────── -->
@@ -999,7 +1046,7 @@ MOBI521-SECRET-KEY-...</code></pre>
       </table>
 
       <h3>How It Works</h3>
-      <p>When no input file is specified, mobi-521 automatically tries to use the clipboard:</p>
+      <p>With interactive stdin and no input file, <code>encrypt</code>, <code>decrypt</code>, and <code>sign</code> try the clipboard. <code>verify</code> can also read the original message from the clipboard and reports the result on stderr.</p>
       <pre><code># Encrypt clipboard contents
 mobi521 encrypt -r mobi521...
 
@@ -1083,130 +1130,121 @@ echo "hello world" | mobi521 verify -p mobi521... -s signature.txt</code></pre>
         <p>Signatures created before v0.3.0 are incompatible due to domain separation changes. All messages must be re-signed with the current version.</p>
       </div>
 
-      <h3>Same Keys for Encryption and Signing</h3>
-      <p>mobi-521 uses the same P-521 key pair for both encryption and signing. This is secure due to:</p>
-      <ul>
-        <li>Domain separation in signing (prevents cross-protocol attacks)</li>
-        <li>Different cryptographic operations (ECDH vs ECDSA)</li>
-        <li>Different key usage contexts</li>
-      </ul>
+      <h3>Verify the Original Bytes</h3>
+      <p>The same identity can decrypt and sign. Send the original message or file and the detached signature. Edits, including a changed trailing newline, can invalidate verification.</p>
 
       <h3>Verification Output</h3>
-      <pre><code># Valid signature
-$ mobi521 verify -p mobi521... -s doc.sig doc.pdf
-✓ Signature is valid.
-
-# Invalid signature
-$ mobi521 verify -p mobi521... -s wrong.sig doc.pdf
-✗ Signature is NOT valid.</code></pre>
+      <p>Valid signatures produce <code>Signature valid.</code> on stderr and exit successfully. Verification failures produce <code>Signature INVALID:</code> followed by the error and exit with status 1.</p>
     </section>
 
     <!-- ── WEB UI ───────────────────────────────────────────────────────── -->
     <section id="web-ui">
       <h2>Web UI</h2>
-      <p>The browser-based interface runs entirely client-side via WebAssembly. No data leaves your machine.</p>
-
-      <h3>Features</h3>
-      <ul>
-        <li><strong>Key generation</strong> with downloadable identity files</li>
-        <li><strong>QR code display</strong> for both public and private keys</li>
-        <li><strong>File encryption/decryption</strong> with drag-and-drop support</li>
-        <li><strong>Text encryption/decryption</strong> for messages</li>
-        <li><strong>Digital signatures</strong> (sign and verify)</li>
-        <li><strong>Light/dark theme</strong> with persistent preference</li>
-        <li><strong>Offline operation</strong> after first load</li>
-      </ul>
-
-      <h3>Access</h3>
-      <ul>
-        <li><strong>Online</strong>: <a href="https://159.89.109.4/" target="_blank" rel="noopener">https://159.89.109.4/</a></li>
-        <li><strong>Local Docker</strong>:
-          <pre><code>docker build -f Dockerfile.web -t mobi521-web .
-docker run --rm -p 8080:80 -p 8443:443 mobi521-web
-# Open: https://localhost:8443</code></pre>
-        </li>
-        <li><strong>Local Python</strong>:
-          <pre><code>cd web
-python3 https_server.py
-# Open: https://localhost:8443</code></pre>
-        </li>
-      </ul>
-
-      <h3>Security Model</h3>
-      <p>The web UI is built with WebAssembly compiled from the same Rust code as the CLI:</p>
-      <ul>
-        <li>All cryptographic operations run in your browser</li>
-        <li>No network requests after initial load</li>
-        <li>No server-side processing</li>
-        <li>No telemetry or analytics</li>
-        <li>Keys never leave your device</li>
-      </ul>
-
-      <div class="callout callout-success">
-        <strong>Zero-Knowledge Design</strong>
-        <p>The web server cannot access your keys or decrypt your files. All cryptography happens locally in your browser's WebAssembly sandbox.</p>
-      </div>
-
-      <h3>Tabs</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Tab</th>
-            <th>Function</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Key generation</td>
-            <td>Generate new key pairs, display QR codes, download identity files</td>
-          </tr>
-          <tr>
-            <td>Encrypt</td>
-            <td>Encrypt text or files to a recipient's public key</td>
-          </tr>
-          <tr>
-            <td>Decrypt</td>
-            <td>Decrypt ciphertext or .m521 files using your private key</td>
-          </tr>
-          <tr>
-            <td>Sign & Verify</td>
-            <td>Create and verify digital signatures</td>
-          </tr>
-        </tbody>
-      </table>
+      <p>Run the Docker image described under <a href="#installation">Installation</a>. To serve a local build from the repository root, run:</p>
+      <pre><code>wasm-pack build crates/wasm --target web --out-dir ../../web/pkg
+python3 -m http.server 8080 --bind 127.0.0.1 --directory web</code></pre>
+      <p>Open <code>http://localhost:8080/</code>. The browser loads the app and runs cryptographic operations locally. The page loads jsPDF from a CDN for key card export. Use a trusted copy of the app when handling private keys.</p>
+      <ol>
+        <li><strong>Key generation.</strong> The app generates a key pair on load. Click <strong>Copy public key</strong> to share it and <strong>Download identity file</strong> to save the private key before reloading or generating another pair. <strong>Show QR</strong> and <strong>Download QR</strong> work for either key. The downloaded identity, private QR image, and key card PDF all contain the private key in plain text or scannable form.</li>
+        <li><strong>Encrypt.</strong> Paste the recipient's public key and enter a message or choose a file up to 10 MiB. A selected file takes precedence over the text field. Click <strong>Encrypt</strong>, then copy the entire armored result or download the <code>.m521</code> file. For larger files, use the CLI.</li>
+        <li><strong>Decrypt.</strong> Paste the raw private key and the full armored ciphertext, or choose the <code>.m521</code> file. Click <strong>Decrypt</strong>. Copy the UTF-8 text or click <strong>Download</strong> to save the exact bytes. Binary data appears as a short hex preview. For a passphrase-protected identity, use the CLI.</li>
+        <li><strong>Sign &amp; Verify.</strong> To sign text, paste your raw private key and the message, click <strong>Sign</strong>, and copy the base64 signature. To verify, paste the signer's public key, the original message, and the signature. Use the CLI to sign or verify files.</li>
+      </ol>
+      <p>Use <strong>Clear</strong> before switching between file and text input on the Encrypt or Decrypt tab.</p>
     </section>
 
     <!-- ── CONFIGURATION ────────────────────────────────────────────────── -->
     <section id="configuration">
       <h2>Configuration</h2>
+      <p>When you omit <code>-r</code>, the CLI reads the public key in <code>$XDG_CONFIG_HOME/mobi521/default-recipient</code>. If <code>XDG_CONFIG_HOME</code> is unset, it uses <code>~/.config/mobi521/default-recipient</code>.</p>
+      <pre><code>config_dir="${XDG_CONFIG_HOME-$HOME/.config}/mobi521"
+mkdir -p "$config_dir"
+public_key=$(mobi521 public-key -i identity.m521) &amp;&amp;
+  printf '%s\n' "$public_key" &gt; "$config_dir/default-recipient"
+mobi521 encrypt diary.txt -o diary.txt.m521</code></pre>
+      <p>Use <code>-r</code> to override the default. Decryption and signing require an explicit <code>-i</code> identity. See <a href="#python">Python</a> for the wrapper's separate key lookup.</p>
+    </section>
 
-      <h3>Default Recipient</h3>
-      <p>Set a default public key to encrypt to yourself without typing <code>-r</code> each time.</p>
+    <section id="python">
+      <h2>Python</h2>
+      <p>Activate a Python virtual environment with <code>maturin</code> installed, then run these commands from the repository root:</p>
+      <pre><code>cd crates/python
+maturin develop --release</code></pre>
+      <p>Run this example from <code>crates/python</code> so Python can also import the companion <code>mobi521_ext.py</code> module.</p>
+      <pre><code>import mobi521
+from mobi521_ext import EncryptedPath
 
-      <h4>Location</h4>
-      <pre><code>$XDG_CONFIG_HOME/mobi521/default-recipient
-# or if XDG_CONFIG_HOME is not set:
-~/.config/mobi521/default-recipient</code></pre>
+keys = mobi521.keygen()
+message = b"Hello, mobi-521"
+ciphertext = mobi521.encrypt(keys.public_key, message)
+armored = mobi521.armor(ciphertext)
+assert mobi521.decrypt(keys.private_key, mobi521.dearmor(armored)) == message
 
-      <h4>Setup</h4>
-      <pre><code>mkdir -p ~/.config/mobi521
-echo "mobi521..." &gt; ~/.config/mobi521/default-recipient</code></pre>
+signature = mobi521.sign(keys.private_key, message)
+assert mobi521.verify(keys.public_key, message, signature)
 
-      <h4>Usage</h4>
-      <pre><code># Encrypts to default recipient
-mobi521 encrypt secret.txt -o secret.m521
+path = EncryptedPath("diary.m521", pubkey=keys.public_key, privkey=keys.private_key)
+path.write_text("A private note")
+assert path.read_text() == "A private note"</code></pre>
+      <p><code>encrypt</code> returns raw ciphertext bytes. <code>decrypt</code> accepts raw or armored bytes. Pass <code>armored.encode("ascii")</code> when you already have armor text. Verification returns <code>True</code> for a valid signature and raises <code>ValueError</code> on failure.</p>
+      <p>The wrapper also offers <code>encrypt_to</code>, <code>decrypt_from</code>, and <code>open</code> as a context manager for text and binary files. Here is a context manager example using the same keys:</p>
+      <pre><code>from mobi521_ext import open as encrypted_open
 
-# Override with -r
-mobi521 encrypt -r mobi521other... secret.txt -o secret.m521</code></pre>
+with encrypted_open("note.m521", "w", pubkey=keys.public_key) as note:
+    note.write("A private note")
 
-      <h3>Environment Variables</h3>
-      <p>Currently, mobi-521 does not use environment variables for configuration. All settings are file-based or command-line flags.</p>
+with encrypted_open("note.m521", "r", privkey=keys.private_key) as note:
+    assert note.read() == "A private note"</code></pre>
+      <p>If a key is omitted, the wrapper checks <code>MOBI521_PUBKEY</code> or <code>MOBI521_PRIVKEY</code>, then <code>default-recipient</code> or <code>default-identity</code> under <code>$XDG_CONFIG_HOME/mobi521</code> or <code>~/.config/mobi521</code>. <code>load_identity(name)</code> reads <code>identities/&lt;name&gt;</code> under that directory. Store a raw Bech32m key in each key file. Use the CLI for protected identity files.</p>
+    </section>
+
+    <section id="wasm">
+      <h2>JavaScript / WebAssembly</h2>
+      <p>Build and serve <code>web/pkg</code> as shown under <a href="#web-ui">Web UI</a>. From a browser module served next to <code>pkg/</code>, initialize WASM before calling its exports.</p>
+      <pre><code>import init, { keygen, encrypt, decrypt, sign, verify } from './pkg/mobi521_wasm.js';
+
+await init();
+const { publicKey, privateKey } = keygen();
+const encoder = new TextEncoder();
+const message = encoder.encode('Hello, mobi-521');
+
+const armored = encrypt(publicKey, message);
+const recovered = decrypt(privateKey, encoder.encode(armored));
+console.log(new TextDecoder().decode(recovered));
+
+const signature = sign(privateKey, message);
+console.log(verify(publicKey, message, signature));</code></pre>
+      <p>Encryption and signing accept <code>Uint8Array</code> inputs and return ASCII armor and base64 respectively. Decryption accepts armored or binary bytes and returns the plaintext bytes. Verification returns <code>true</code> or throws.</p>
+    </section>
+
+    <section id="http-api">
+      <h2>HTTP API</h2>
+      <p>Build the CLI with the optional <code>server</code> feature and start it on loopback:</p>
+      <pre><code>cargo build --release -p mobi521 --features server
+./target/release/mobi521 serve --port 8080</code></pre>
+      <p>The default bind address is <code>127.0.0.1</code>. Supply both <code>--cert cert.pem</code> and <code>--key key.pem</code> to enable TLS. The server processes plaintext and raw private keys and has no built-in authentication. Keep the listener on loopback for local use.</p>
+      <table>
+        <thead><tr><th>Endpoint</th><th>JSON request fields</th><th>JSON response fields</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /api/health</code></td><td>None</td><td><code>status</code> (<code>"ok"</code>)</td></tr>
+          <tr><td><code>POST /api/keygen</code></td><td>None</td><td><code>publicKey</code>, <code>privateKey</code></td></tr>
+          <tr><td><code>POST /api/encrypt</code></td><td><code>recipient</code>, <code>plaintext</code></td><td><code>ciphertext</code></td></tr>
+          <tr><td><code>POST /api/decrypt</code></td><td><code>privateKey</code>, <code>ciphertext</code></td><td><code>plaintext</code></td></tr>
+          <tr><td><code>POST /api/sign</code></td><td><code>privateKey</code>, <code>message</code></td><td><code>signature</code></td></tr>
+          <tr><td><code>POST /api/verify</code></td><td><code>publicKey</code>, <code>message</code>, <code>signature</code></td><td><code>valid</code> (Boolean)</td></tr>
+        </tbody>
+      </table>
+      <pre><code>curl http://127.0.0.1:8080/api/health
+curl -X POST http://127.0.0.1:8080/api/encrypt \
+  -H 'Content-Type: application/json' \
+  -d '{"recipient":"mobi5211…","plaintext":"Hello"}'</code></pre>
+      <p>Substitute the full recipient public key in the example. Messages and plaintext are UTF-8, ciphertext is ASCII armor, and signatures are base64. Verification failure returns <code>{"valid":false}</code>. Cryptographic errors in encrypt, decrypt, and sign return HTTP 400 with an <code>error</code> field.</p>
     </section>
 
     <!-- ── FILE FORMAT ──────────────────────────────────────────────────── -->
     <section id="file-format">
       <h2>File Format</h2>
-      <p>mobi-521 uses a custom file format (version 3) inspired by age but not compatible with it.</p>
+      <p>The raw mobi-521 file format starts with a version 3 header. ASCII armor wraps those same bytes in base64 between <code>-----BEGIN MOBI-521 ENCRYPTED FILE-----</code> and <code>-----END MOBI-521 ENCRYPTED FILE-----</code> markers. Keep both markers when copying armored ciphertext.</p>
 
       <h3>Structure</h3>
       <pre><code>m521.app/encrypted/v3\n
@@ -1243,7 +1281,7 @@ mobi521 encrypt -r mobi521other... secret.txt -o secret.m521</code></pre>
         <li><strong>Chunk size</strong>: 64 KiB (65,536 bytes)</li>
         <li><strong>Authentication</strong>: Each chunk has a 16-byte Poly1305 tag</li>
         <li><strong>Truncation protection</strong>: Truncated files always fail authentication due to missing final chunk flag</li>
-        <li><strong>Streaming</strong>: Can decrypt chunk-by-chunk without loading entire file into memory</li>
+        <li><strong>Memory use</strong>: The CLI and web app buffer entire inputs and outputs in memory.</li>
       </ul>
 
       <div class="callout callout-info">
@@ -1252,14 +1290,14 @@ mobi521 encrypt -r mobi521other... secret.txt -o secret.m521</code></pre>
       </div>
 
       <h3>Key Derivation</h3>
-      <p>File encryption key is derived via:</p>
+      <p>A random 32-byte file key encrypts the payload. The CLI derives the key that wraps the file key as follows:</p>
       <ol>
         <li>Generate ephemeral P-521 key pair (sender)</li>
         <li>Perform ECDH with recipient's public key</li>
         <li>Derive shared secret via HKDF-SHA512:
           <ul>
             <li><strong>IKM</strong>: ECDH output</li>
-            <li><strong>Salt</strong>: None</li>
+            <li><strong>Salt</strong>: Compressed ephemeral public key followed by the compressed recipient public key</li>
             <li><strong>Info</strong>: <code>b"m521.app/encrypted/v3"</code></li>
             <li><strong>Output length</strong>: 32 bytes</li>
           </ul>
@@ -1290,18 +1328,8 @@ mobi521 encrypt -r mobi521other... secret.txt -o secret.m521</code></pre>
         <li>Consider hardware security modules (HSMs) for high-value keys</li>
       </ul>
 
-      <h3>Forward Secrecy</h3>
-      <p>mobi-521 provides forward secrecy through ephemeral ECDH:</p>
-      <ul>
-        <li>Each encrypted file uses a unique ephemeral sender key</li>
-        <li>Compromising a recipient's private key does not decrypt past messages (if ephemeral keys are not stored)</li>
-        <li>However, the recipient's private key is reused, so compromise affects future decryption</li>
-      </ul>
-
-      <div class="callout callout-warning">
-        <strong>No Built-in Key Rotation</strong>
-        <p>mobi-521 does not enforce key rotation. For long-term security, periodically generate new key pairs and re-encrypt data.</p>
-      </div>
+      <h3>Recipient Key Compromise</h3>
+      <p>Each encryption uses a fresh ephemeral sender key pair. The ciphertext carries the ephemeral public key, so anyone who later obtains the recipient's private key can decrypt past ciphertext saved for that recipient. If a private key is exposed, generate a new identity, distribute the new public key, and re-encrypt any data you still control.</p>
 
       <h3>Metadata Leakage</h3>
       <p>The file format reveals:</p>
@@ -1317,151 +1345,10 @@ mobi521 encrypt -r mobi521other... secret.txt -o secret.m521</code></pre>
         <li>Sender's identity</li>
       </ul>
 
-      <h3>Side-Channel Attacks</h3>
-      <p>mobi-521 relies on the Rust RustCrypto ecosystem for constant-time implementations:</p>
-      <ul>
-        <li>ECDH and ECDSA use constant-time field arithmetic</li>
-        <li>ChaCha20-Poly1305 is inherently resistant to timing attacks</li>
-        <li>Key comparisons use constant-time equality checks</li>
-      </ul>
-      <p>However, full side-channel resistance requires careful environment setup (no shared CPU caches, etc.).</p>
-
       <h3>Post-Quantum Resistance</h3>
       <p>P-521 is NOT quantum-resistant. A sufficiently powerful quantum computer running Shor's algorithm could break P-521 ECDH and ECDSA.</p>
-      <p>For post-quantum security:</p>
-      <ul>
-        <li>Wait for NIST post-quantum standards to mature</li>
-        <li>Consider hybrid encryption (classical + post-quantum)</li>
-        <li>Re-encrypt sensitive data when post-quantum algorithms are standardized</li>
-      </ul>
-
-      <div class="callout callout-danger">
-        <strong>Quantum Threat Timeline</strong>
-        <p>Large-scale quantum computers capable of breaking P-521 do not currently exist. However, data encrypted today may be stored and decrypted in the future when quantum computers are available ("harvest now, decrypt later" attacks).</p>
-      </div>
-
-      <h3>Signature Hedged Nonces</h3>
-      <p>mobi-521 uses hedged ECDSA nonces (RFC 6979 + randomness) to protect against:</p>
-      <ul>
-        <li>Weak RNG attacks</li>
-        <li>Nonce reuse (catastrophic for ECDSA)</li>
-        <li>Side-channel extraction of nonces</li>
-      </ul>
-
-      <h3>Defense in Depth: Layered Encryption</h3>
-      <p>
-        For high-security scenarios, mobi-521 works excellently <strong>inside</strong> other encrypted communication channels. This provides multiple independent layers of protection.
-      </p>
-
-      <h4>Example: mobi-521 + Signal/WhatsApp</h4>
-      <div class="highlight-box" style="background: var(--surface); border: 2px solid var(--accent); border-radius: var(--radius); padding: 1.5rem; margin: 1.5rem 0;">
-        <h4 style="margin-top: 0; color: var(--accent);">Layered Security Approach</h4>
-        <ol style="color: var(--text-muted); margin: 0;">
-          <li><strong style="color: var(--text);">Encrypt file with mobi-521</strong> (P-521 ECDH + ChaCha20-Poly1305)</li>
-          <li><strong style="color: var(--text);">Send .m521 file via Signal/WhatsApp</strong> (Signal Protocol E2EE)</li>
-          <li><strong style="color: var(--text);">Recipient decrypts with mobi-521</strong> (requires their private key)</li>
-        </ol>
-      </div>
-
-      <h4>Benefits of Layered Encryption</h4>
-      <ul>
-        <li><strong>Multiple independent cryptographic systems</strong>: Breaking one layer doesn't compromise the other</li>
-        <li><strong>Different threat models</strong>: Protects against compromise of either encryption system</li>
-        <li><strong>Metadata separation</strong>: Messaging app sees who you're communicating with, but only encrypted blobs</li>
-        <li><strong>Forward secrecy at both layers</strong>: Signal Protocol + mobi-521 ephemeral keys</li>
-        <li><strong>Protection against backdoors</strong>: If messaging app is compromised or backdoored, content remains encrypted</li>
-        <li><strong>Regulatory resilience</strong>: Some jurisdictions may compel messaging providers to weaken encryption</li>
-      </ul>
-
-      <h4>Use Cases for Layered Encryption</h4>
-      <ul>
-        <li><strong>Journalists and sources</strong>: Protect sensitive documents even if Signal is compromised</li>
-        <li><strong>Whistleblowers</strong>: Multiple layers reduce single points of failure</li>
-        <li><strong>Legal professionals</strong>: Attorney-client privilege with technical guarantees</li>
-        <li><strong>Healthcare</strong>: HIPAA-compliant data transfer with redundant protection</li>
-        <li><strong>Activists in hostile environments</strong>: Protection against state-level adversaries</li>
-        <li><strong>Financial data</strong>: Sensitive transactions requiring maximum confidentiality</li>
-      </ul>
-
-      <h4>Alternative Secure Channels</h4>
-      <p>mobi-521 encrypted files (.m521) can be sent through any channel — you don't need to trust the transport:</p>
-      <ul>
-        <li><strong>Encrypted messaging</strong>: Signal, WhatsApp, Telegram (secret chats), Wire</li>
-        <li><strong>Email</strong>: Even unencrypted email becomes a secure transport (content is already encrypted)</li>
-        <li><strong>Cloud storage</strong>: Dropbox, Google Drive, OneDrive (zero-knowledge for provider)</li>
-        <li><strong>File sharing</strong>: WeTransfer, send.vis.ee, OnionShare</li>
-        <li><strong>Physical media</strong>: USB drives, SD cards (encrypted at rest)</li>
-        <li><strong>QR codes</strong>: Small files can be transmitted via QR code scanning</li>
-      </ul>
-
-      <div class="callout callout-success">
-        <strong>Zero Trust in Transport</strong>
-        <p>With mobi-521, you don't need to trust the transport layer. The .m521 file is safe to send through completely untrusted channels because the content is already end-to-end encrypted with your recipient's public key.</p>
-      </div>
-
-      <h4>Practical Example</h4>
-      <pre><code># Alice encrypts sensitive document
-mobi521 encrypt -r bob_public_key document.pdf -o document.m521
-
-# Alice sends document.m521 via Signal to Bob
-# (Signal provides E2EE transport layer)
-
-# Bob receives and decrypts with his private key
-mobi521 decrypt -i bob_identity.m521 document.m521 -o document.pdf
-
-# Result: Two independent encryption layers
-# - Signal Protocol protected the .m521 file in transit
-# - mobi-521 protects the document content end-to-end</code></pre>
-
-      <h4>Comparison: Single vs Layered Encryption</h4>
-      <table>
-        <thead>
-          <tr>
-            <th>Scenario</th>
-            <th>Signal Only</th>
-            <th>Signal + mobi-521</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Signal Protocol compromised</td>
-            <td>❌ Content exposed</td>
-            <td>✅ Content still encrypted</td>
-          </tr>
-          <tr>
-            <td>Signal forced to add backdoor</td>
-            <td>❌ Backdoor can read content</td>
-            <td>✅ Backdoor only sees encrypted blobs</td>
-          </tr>
-          <tr>
-            <td>Device seizure (Signal DB extracted)</td>
-            <td>❌ Plaintext in local database</td>
-            <td>✅ Still need mobi-521 private key</td>
-          </tr>
-          <tr>
-            <td>Forward secrecy</td>
-            <td>✅ Signal Protocol provides it</td>
-            <td>✅✅ Both layers provide it</td>
-          </tr>
-          <tr>
-            <td>Metadata protection</td>
-            <td>⚠️ Signal sees who talks to whom</td>
-            <td>⚠️ Same (metadata same at transport layer)</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div class="callout callout-info">
-        <strong>When to Use Layered Encryption</strong>
-        <p>Not every communication requires this level of security. Use layered encryption when:</p>
-        <ul style="margin: 0.5rem 0 0 0;">
-          <li>Data must remain confidential for years or decades</li>
-          <li>You're operating in a high-threat environment</li>
-          <li>Regulatory or legal requirements demand maximum protection</li>
-          <li>Single point of failure is unacceptable</li>
-          <li>You want protection against future vulnerabilities in messaging protocols</li>
-        </ul>
-      </div>
+      <h3>Sending Encrypted Files</h3>
+      <p>Encrypt with the recipient's verified public key and send the <code>.m521</code> file or the full armored text. The delivery service may still see filenames, file sizes, and who exchanged the message. If the recipient needs to verify who sent the document, send a detached signature and have them verify it against the original bytes using your verified public key.</p>
     </section>
 
     <!-- ── TROUBLESHOOTING ──────────────────────────────────────────────── -->
@@ -1505,18 +1392,20 @@ cargo build --release -p mobi521
 
       <h3>Decryption Fails</h3>
 
+      <h4>Protected Identity Will Not Unlock</h4>
+      <p>If the CLI says <code>could not unlock identity: wrong passphrase or damaged file</code>, check the passphrase and try a verified backup. Keep the original encrypted data while troubleshooting.</p>
+
       <h4>Wrong Private Key</h4>
       <p><strong>Error</strong>: <code>decryption failed</code></p>
       <p><strong>Cause</strong>: Using a different private key than the one corresponding to the recipient public key</p>
       <p><strong>Solution</strong>: Ensure you're using the correct identity file</p>
 
       <h4>Corrupted Ciphertext</h4>
-      <p><strong>Error</strong>: <code>authentication tag verification failed</code></p>
       <p><strong>Cause</strong>: File was modified or truncated</p>
       <p><strong>Solution</strong>: Obtain an uncorrupted copy of the ciphertext</p>
 
       <h4>Version Mismatch</h4>
-      <p><strong>Error</strong>: <code>unsupported format version</code></p>
+      <p><strong>Error</strong>: A format error such as <code>bad magic</code></p>
       <p><strong>Cause</strong>: Attempting to decrypt a file encrypted with an incompatible version</p>
       <p><strong>Solution</strong>: Use the same version of mobi-521 that created the ciphertext, or re-encrypt with current version</p>
 
@@ -1533,7 +1422,7 @@ cargo build --release -p mobi521
       <h3>Performance Issues</h3>
 
       <h4>Large Files</h4>
-      <p>mobi-521 uses streaming encryption and should handle large files efficiently. If you experience slowness:</p>
+      <p>The CLI reads the input into memory and builds the output in memory. Prefer a release build and check available RAM and disk space before processing large files:</p>
       <ul>
         <li>Ensure you're using release builds (<code>--release</code> flag)</li>
         <li>Check available disk space for output files</li>
