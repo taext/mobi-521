@@ -155,6 +155,17 @@ enum Command {
         identity: String,
     },
 
+    /// Export both keys to a new unencrypted identity file
+    ExportKeys {
+        /// Identity file (plain or passphrase-protected)
+        #[arg(short = 'i', long, value_name = "IDENTITY")]
+        identity: PathBuf,
+
+        /// New file to receive the unencrypted private key and public key
+        #[arg(short = 'o', long, value_name = "FILE")]
+        output: PathBuf,
+    },
+
     /// Export a printable key card PDF from an existing identity
     ExportPdf {
         /// Identity file or raw private key string
@@ -244,10 +255,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             let pub_str = encode_public_key(&kp.public);
             let sec_str = Zeroizing::new(encode_secret_key(&kp.secret));
 
-            let content = Zeroizing::new(format!(
-                "# mobi-521 identity file\n# public key: {}\n{}\n",
-                pub_str, *sec_str
-            ));
+            let content = format_identity(&pub_str, &sec_str);
 
             if passphrase {
                 let protected = protected_identity::protect(&content)?;
@@ -393,6 +401,15 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         Command::PublicKey { identity } => {
             let secret = decode_secret_key(&resolve_identity(&identity)?)?;
             writeln!(io::stdout(), "{}", encode_public_key(&secret.public_key()))?;
+        }
+
+        Command::ExportKeys { identity, output } => {
+            let secret = decode_secret_key(&read_identity_file(&identity)?)?;
+            let public_key = encode_public_key(&secret.public_key());
+            let private_key = Zeroizing::new(encode_secret_key(&secret));
+            let content = format_identity(&public_key, &private_key);
+            protected_identity::write_new(&output, &content)?;
+            eprintln!("Unencrypted identity written to: {}", output.display());
         }
 
         Command::ExportPdf {
@@ -595,6 +612,12 @@ fn read_identity_file(path: &Path) -> Result<Zeroizing<String>, Box<dyn std::err
         .ok_or_else(|| format!("no key found in identity file '{}'", path.display()).into())
 }
 
+fn format_identity(public_key: &str, private_key: &str) -> Zeroizing<String> {
+    Zeroizing::new(format!(
+        "# mobi-521 identity file\n# public key: {public_key}\n{private_key}\n"
+    ))
+}
+
 fn identity_key(contents: &str) -> Option<&str> {
     contents
         .lines()
@@ -749,6 +772,7 @@ complete -c mobi521 -n "__fish_use_subcommand" -a encrypt -d "Encrypt a file or 
 complete -c mobi521 -n "__fish_use_subcommand" -a decrypt -d "Decrypt a file, stdin, or the clipboard"
 complete -c mobi521 -n "__fish_use_subcommand" -a sign -d "Sign a file or stdin"
 complete -c mobi521 -n "__fish_use_subcommand" -a verify -d "Verify a signature"
+complete -c mobi521 -n "__fish_use_subcommand" -a export-keys -d "Export both keys to an unencrypted identity file"
 complete -c mobi521 -n "__fish_use_subcommand" -a export-pdf -d "Export printable key card PDF"
 complete -c mobi521 -n "__fish_use_subcommand" -a completions -d "Generate shell completions"
 complete -c mobi521 -n "__fish_use_subcommand" -a help -d "Print help"
@@ -790,6 +814,11 @@ complete -c mobi521 -n "__fish_seen_subcommand_from verify" -s s -l signature -r
 complete -c mobi521 -n "__fish_seen_subcommand_from verify" -s h -l help -d "Print help"
 complete -c mobi521 -n "__fish_seen_subcommand_from verify" -F -d "Input file"
 
+# export-keys options
+complete -c mobi521 -n "__fish_seen_subcommand_from export-keys" -s i -l identity -rF -d "Identity file"
+complete -c mobi521 -n "__fish_seen_subcommand_from export-keys" -s o -l output -rF -d "New unencrypted identity file"
+complete -c mobi521 -n "__fish_seen_subcommand_from export-keys" -s h -l help -d "Print help"
+
 # export-pdf options
 complete -c mobi521 -n "__fish_seen_subcommand_from export-pdf" -s i -l identity -rF -d "Identity file or key"
 complete -c mobi521 -n "__fish_seen_subcommand_from export-pdf" -s o -l output -rF -d "Output PDF path"
@@ -802,7 +831,7 @@ complete -c mobi521 -n "__fish_seen_subcommand_from completions" -a "bash zsh fi
 complete -c mobi521 -n "__fish_seen_subcommand_from completions" -s h -l help -d "Print help"
 
 # help subcommand
-complete -c mobi521 -n "__fish_seen_subcommand_from help" -a "keygen encrypt decrypt sign verify export-pdf completions" -d "Subcommand"
+complete -c mobi521 -n "__fish_seen_subcommand_from help" -a "keygen encrypt decrypt sign verify export-keys export-pdf completions" -d "Subcommand"
 "#;
 
 #[cfg(test)]

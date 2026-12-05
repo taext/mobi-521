@@ -32,6 +32,54 @@ fn parse_identity_file(content: &str) -> (String, String) {
     (public_key, secret_key)
 }
 
+#[test]
+fn export_keys_creates_a_reusable_identity_without_overwriting() {
+    let tmp = TempDir::new().unwrap();
+    let source = tmp.path().join("source.m521");
+    let destination = tmp.path().join("exported.m521");
+    mobi521()
+        .arg("keygen")
+        .arg("-o")
+        .arg(&source)
+        .assert()
+        .success();
+    let original = fs::read_to_string(&source).unwrap();
+    let (public_key, _) = parse_identity_file(&original);
+
+    mobi521()
+        .args(["export-keys", "-i"])
+        .arg(&source)
+        .arg("-o")
+        .arg(&destination)
+        .assert()
+        .success()
+        .stdout("");
+    assert_eq!(fs::read_to_string(&destination).unwrap(), original);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(&destination).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+
+    mobi521()
+        .args(["public-key", "-i"])
+        .arg(&destination)
+        .assert()
+        .success()
+        .stdout(format!("{public_key}\n"));
+
+    mobi521()
+        .args(["export-keys", "-i"])
+        .arg(&source)
+        .arg("-o")
+        .arg(&source)
+        .assert()
+        .failure()
+        .stdout("");
+    assert_eq!(fs::read_to_string(&source).unwrap(), original);
+}
+
 // ============================================================================
 // Keygen tests
 // ============================================================================

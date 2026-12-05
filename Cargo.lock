@@ -1532,7 +1532,7 @@ dependencies = [
 
 [[package]]
 name = "mobi521"
-version = "0.7.3"
+version = "0.7.4"
 dependencies = [
  "arboard",
  "argon2",
@@ -1561,7 +1561,7 @@ dependencies = [
 
 [[package]]
 name = "mobi521-core"
-version = "0.7.3"
+version = "0.7.4"
 dependencies = [
  "base64ct",
  "bech32",
@@ -1580,7 +1580,7 @@ dependencies = [
 
 [[package]]
 name = "mobi521-python"
-version = "0.7.3"
+version = "0.7.4"
 dependencies = [
  "mobi521-core",
  "pyo3",
@@ -1588,7 +1588,7 @@ dependencies = [
 
 [[package]]
 name = "mobi521-wasm"
-version = "0.7.3"
+version = "0.7.4"
 dependencies = [
  "console_error_panic_hook",
  "getrandom 0.2.17",

@@ -1,4 +1,4 @@
-# mobi-521 v0.7.3
+# mobi-521 v0.7.4
 
 <img src="web/mobi-521-logo-samurai.png" alt="mobi-521 logo" width="400" align="left" style="margin-right: 16px;">
 
@@ -154,6 +154,16 @@ leaves the source file in place. The format uses Argon2id and XChaCha20-Poly1305
 Use a strong passphrase, since someone holding the file can try guesses offline.
 Passphrase-protected key generation cannot be combined with QR or PDF export
 options, which include the private key in plaintext.
+
+To export both keys as an ordinary identity file, run:
+
+```bash
+mobi521 export-keys --identity protected.m521 --output unlocked.m521
+```
+
+The CLI prompts for the passphrase and writes the unencrypted private key and
+its public key to a new file. Use that file directly with `--identity` and
+store it as securely as the private key itself.
 
 **Features:**
 - Clipboard integration (Wayland/X11/macOS/Windows)
