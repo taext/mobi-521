@@ -55,7 +55,7 @@ struct ProgressReader<'a, R> {
 struct Progress {
     total: Option<u64>,
     read: std::cell::Cell<u64>,
-    last_drawn: std::cell::Cell<u64>,
+    last_drawn: std::cell::Cell<std::time::Instant>,
 }
 
 impl Progress {
@@ -63,14 +63,14 @@ impl Progress {
         Self {
             total,
             read: std::cell::Cell::new(0),
-            last_drawn: std::cell::Cell::new(0),
+            last_drawn: std::cell::Cell::new(std::time::Instant::now()),
         }
     }
 
     fn increment(&self, amount: u64) {
         let current = self.read.get().saturating_add(amount);
         self.read.set(current);
-        if current.saturating_sub(self.last_drawn.get()) >= 1024 * 1024 {
+        if self.last_drawn.get().elapsed() >= std::time::Duration::from_millis(100) {
             self.draw(false);
         }
     }
@@ -89,7 +89,7 @@ impl Progress {
         };
         eprint!("\r{message}{}", if done { "\n" } else { "" });
         let _ = io::stderr().flush();
-        self.last_drawn.set(count);
+        self.last_drawn.set(std::time::Instant::now());
     }
 
     fn finish(&self) -> io::Result<()> {
