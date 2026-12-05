@@ -155,15 +155,19 @@ enum Command {
         identity: String,
     },
 
-    /// Export both keys to a new unencrypted identity file
+    /// Export both keys to a new unencrypted identity file or PDF
     ExportKeys {
         /// Identity file (plain or passphrase-protected)
         #[arg(short = 'i', long, value_name = "IDENTITY")]
         identity: PathBuf,
 
-        /// New file to receive the unencrypted private key and public key
-        #[arg(short = 'o', long, value_name = "FILE")]
-        output: PathBuf,
+        /// Destination file (defaults to keycard.pdf with --pdf)
+        #[arg(short = 'o', long, value_name = "FILE", required_unless_present = "pdf")]
+        output: Option<PathBuf>,
+
+        /// Export a printable PDF containing both unencrypted keys
+        #[arg(long)]
+        pdf: bool,
     },
 
     /// Export a printable key card PDF from an existing identity
@@ -403,13 +407,19 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             writeln!(io::stdout(), "{}", encode_public_key(&secret.public_key()))?;
         }
 
-        Command::ExportKeys { identity, output } => {
+        Command::ExportKeys { identity, output, pdf } => {
             let secret = decode_secret_key(&read_identity_file(&identity)?)?;
             let public_key = encode_public_key(&secret.public_key());
             let private_key = Zeroizing::new(encode_secret_key(&secret));
-            let content = format_identity(&public_key, &private_key);
-            protected_identity::write_new(&output, &content)?;
-            eprintln!("Unencrypted identity written to: {}", output.display());
+            if pdf {
+                let output = output.unwrap_or_else(|| PathBuf::from("keycard.pdf"));
+                pdf::generate_new_key_card_pdf(&public_key, &private_key, &output)?;
+            } else {
+                let output = output.ok_or("--output is required for identity export")?;
+                let content = format_identity(&public_key, &private_key);
+                protected_identity::write_new(&output, &content)?;
+                eprintln!("Unencrypted identity written to: {}", output.display());
+            }
         }
 
         Command::ExportPdf {
@@ -815,6 +825,7 @@ complete -c mobi521 -n "__fish_seen_subcommand_from verify" -s h -l help -d "Pri
 complete -c mobi521 -n "__fish_seen_subcommand_from verify" -F -d "Input file"
 
 # export-keys options
+complete -c mobi521 -n "__fish_seen_subcommand_from export-keys" -l pdf -d "Export a PDF (default keycard.pdf)"
 complete -c mobi521 -n "__fish_seen_subcommand_from export-keys" -s i -l identity -rF -d "Identity file"
 complete -c mobi521 -n "__fish_seen_subcommand_from export-keys" -s o -l output -rF -d "New unencrypted identity file"
 complete -c mobi521 -n "__fish_seen_subcommand_from export-keys" -s h -l help -d "Print help"

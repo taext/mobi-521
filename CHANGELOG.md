@@ -7,6 +7,7 @@ All notable changes to mobi-521 will be documented in this file.
 ### Added
 
 - `mobi521 export-keys --identity <file> --output <file>` exports both keys from a plain or passphrase-protected identity to a new unencrypted identity file with private permissions on Unix.
+- `export-keys --pdf` exports a printable key card to `keycard.pdf`, with an optional `--output` destination and protection against overwriting existing files.
 
 ## [0.7.3] - 2026-12-01
 

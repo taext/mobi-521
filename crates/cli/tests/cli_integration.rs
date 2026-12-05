@@ -1195,3 +1195,31 @@ fn encrypt_decrypt_via_stdin_stdout() {
         .success()
         .stdout("piped message");
 }
+
+#[test]
+#[cfg(feature = "pdf")]
+fn export_keys_pdf_defaults_to_keycard_and_preserves_existing_files() {
+    let tmp = TempDir::new().unwrap();
+    let source = tmp.path().join("source.m521");
+    mobi521().args(["keygen", "-o"]).arg(&source).assert().success();
+    let export = || {
+        let mut command = mobi521();
+        command.current_dir(tmp.path()).args(["export-keys", "-i"])
+            .arg(&source).arg("--pdf");
+        command
+    };
+    export().assert().success().stdout("");
+    let destination = tmp.path().join("keycard.pdf");
+    let original = fs::read(&destination).unwrap();
+    assert!(original.starts_with(b"%PDF-"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(fs::metadata(&destination).unwrap().permissions().mode() & 0o777, 0o600);
+    }
+    export().assert().failure();
+    assert_eq!(fs::read(&destination).unwrap(), original);
+    export().args(["--output", "custom.pdf"]).assert().success();
+    assert!(fs::read(tmp.path().join("custom.pdf")).unwrap().starts_with(b"%PDF-"));
+    mobi521().args(["export-keys", "-i"]).arg(&source).assert().failure();
+}

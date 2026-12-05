@@ -165,6 +165,15 @@ The CLI prompts for the passphrase and writes the unencrypted private key and
 its public key to a new file. Use that file directly with `--identity` and
 store it as securely as the private key itself.
 
+For a printable PDF containing both keys, use:
+
+```bash
+mobi521 export-keys --identity protected.m521 --pdf
+```
+
+This creates `keycard.pdf`. Choose a different destination with `--output keys.pdf`.
+PDF export requires a new destination file and includes the private key in plaintext.
+
 **Features:**
 - Clipboard integration (Wayland/X11/macOS/Windows)
 - QR codes for keys (ASCII terminal + optional PNG export)

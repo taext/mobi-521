@@ -24,6 +24,7 @@ pub fn generate_key_card_pdf(
         Some((pub_key, sec_key)),
         output_path,
         true, // show cut line
+        false,
     )
 }
 
@@ -39,6 +40,7 @@ pub fn generate_key_card_pdf_single(
         None, // no second card
         output_path,
         false, // no cut line
+        false,
     )
 }
 
@@ -56,8 +58,24 @@ pub fn generate_key_card_pdf_dual(
         Some((pub_key2, sec_key2)),
         output_path,
         true, // show cut line
+        false,
     )
 }
+
+/// Export a new key card PDF with private permissions and no overwriting.
+#[cfg(feature = "pdf")]
+pub fn generate_new_key_card_pdf(
+    pub_key: &str,
+    sec_key: &str,
+    output_path: &PathBuf,
+) -> Result<(), Box<dyn std::error::Error>> {
+    generate_key_card_pdf_internal(
+        pub_key, sec_key, Some((pub_key, sec_key)), output_path, true, true,
+    )
+}
+
+#[cfg(not(feature = "pdf"))]
+pub use generate_key_card_pdf as generate_new_key_card_pdf;
 
 /// Internal PDF generation function
 #[cfg(feature = "pdf")]
@@ -67,6 +85,7 @@ fn generate_key_card_pdf_internal(
     second_card: Option<(&str, &str)>, // (pub_key2, sec_key2)
     output_path: &PathBuf,
     show_cut_line: bool,
+    new_file: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // A4 portrait dimensions
     let width_mm = 210.0;
@@ -141,7 +160,23 @@ fn generate_key_card_pdf_internal(
     }
 
     // Save PDF
-    doc.save(&mut std::io::BufWriter::new(std::fs::File::create(output_path)?))?;
+    if new_file {
+        let parent = output_path.parent().filter(|p| !p.as_os_str().is_empty());
+        let mut file = tempfile::NamedTempFile::new_in(
+            parent.unwrap_or(std::path::Path::new(".")),
+        )?;
+        {
+            use std::io::Write;
+            let mut writer = std::io::BufWriter::new(file.as_file_mut());
+            doc.save(&mut writer)?;
+            writer.flush()?;
+        }
+        file.persist_noclobber(output_path).map_err(|err| {
+            format!("could not write PDF to '{}': {}", output_path.display(), err.error)
+        })?;
+    } else {
+        doc.save(&mut std::io::BufWriter::new(std::fs::File::create(output_path)?))?;
+    }
 
     let card_count_msg = if second_card.is_some() { "2 cards" } else { "1 card" };
     eprintln!("Key card PDF (A4 portrait, {}) saved to: {}", card_count_msg, output_path.display());
