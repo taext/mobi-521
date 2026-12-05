@@ -26,7 +26,6 @@ This document describes the cryptographic property tests for mobi-521.
 ```
 
 **Key security properties verified:**
-- Forward secrecy (fresh ephemeral key per encryption)
 - Chunk ordering protection (counter-based nonces)
 - Input boundary validation (reject invalid keys/points)
 - Format robustness (handle malicious headers safely)
@@ -250,10 +249,9 @@ Tests for ECDSA signature edge cases.
 1. **Confidentiality**: ChaCha20 stream cipher
 2. **Integrity**: Poly1305 MAC (16-byte tag)
 3. **Authenticity**: ECDSA-P521-SHA512 signatures
-4. **Forward secrecy**: Fresh ephemeral key per encryption
-5. **Key separation**: HKDF with unique salt per message
-6. **Large file support**: STREAM construction with 64 KiB chunks
-7. **Chunk ordering**: Counter-based nonces prevent reordering (NEW)
-8. **Input validation**: Invalid keys/points rejected at boundary (NEW)
-9. **Format robustness**: Malicious headers handled safely (NEW)
-10. **Signature edge cases**: Malformed signatures rejected (NEW)
+4. **Key separation**: HKDF with unique salt per message
+5. **Large file support**: STREAM construction with 64 KiB chunks
+6. **Chunk ordering**: Counter-based nonces prevent reordering (NEW)
+7. **Input validation**: Invalid keys/points rejected at boundary (NEW)
+8. **Format robustness**: Malicious headers handled safely (NEW)
+9. **Signature edge cases**: Malformed signatures rejected (NEW)

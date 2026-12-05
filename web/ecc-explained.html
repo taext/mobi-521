@@ -765,20 +765,9 @@ Q = k · P = P + P + P + ... + P    (k times)
         <p>When encrypting to a recipient's public key, mobi-521 generates an ephemeral key pair, performs ECDH, and derives the file encryption key from the shared secret using HKDF-SHA512.</p>
       </div>
 
-      <h3>Achieving Forward Secrecy</h3>
+      <h3>Recipient Key Compromise</h3>
       <p>
-        mobi-521 does not provide automatic forward secrecy like protocols such as Signal or TLS. If your long-term private key is compromised, an attacker can decrypt past files encrypted to that key (since your private key remains constant and the ephemeral public keys are in the ciphertext).
-      </p>
-      <p>
-        However, you can achieve forward secrecy manually through <strong>key rotation</strong>:
-      </p>
-      <ul>
-        <li>Generate new key pairs periodically (e.g., monthly, yearly)</li>
-        <li>Securely delete old private keys after re-encrypting needed files to new keys</li>
-        <li>Distribute new public keys to contacts</li>
-      </ul>
-      <p>
-        Once an old private key is securely erased, past files encrypted to that key become unrecoverable even if future keys are compromised. This approach requires discipline but provides true forward secrecy for long-term data protection.
+        Each ciphertext contains the sender's ephemeral public key. Anyone who obtains the recipient's private key can use it to decrypt past files encrypted to that recipient key.
       </p>
     </section>
 
@@ -1095,7 +1084,7 @@ p = 2<sup>521</sup> - 1
       </p>
       <ul>
         <li><strong>Signal Protocol</strong>: Uses X25519 (Curve25519) for key exchange, providing ~128-bit security and automatic forward secrecy</li>
-        <li><strong>mobi-521</strong>: Uses P-521 for key exchange, providing ~260-bit security (forward secrecy requires manual key rotation)</li>
+        <li><strong>mobi-521</strong>: Uses P-521 for key exchange with the recipient's long-term public key</li>
         <li><strong>Independence</strong>: Breaking X25519 doesn't help break P-521, and vice versa</li>
         <li><strong>Complementary protection</strong>: Signal protects transport with forward secrecy; mobi-521 adds long-term content protection with higher security margin</li>
       </ul>
