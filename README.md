@@ -109,7 +109,22 @@ mobi521 sign -i identity.m521 document.txt -o document.sig
 
 # Verify a signature
 mobi521 verify -p mobi521... -s document.sig document.txt
+
+# Sign and encrypt in one step (CLI)
+mobi521 encrypt -r mobi521... --sign sender.m521 document.txt -o document.m521
+
+# Decrypt only after verifying against the sender's trusted public key
+mobi521 decrypt -i recipient.m521 --verify mobi521... document.m521 -o document.txt
 ```
+
+With `encrypt --sign`, the signature is encrypted along with the content. The
+signing identity may be plain or passphrase-protected. `decrypt --verify` requires
+the sender's public key obtained through a trusted channel; it rejects unsigned
+files, wrong senders and invalid signatures before writing any plaintext.
+Signed encrypted files require `--verify` and use a new format unsupported by
+older clients. Ordinary encrypted files retain their existing format. These
+combined operations are available in the CLI and Rust core API
+(`encrypt_signed` / `decrypt_verified`).
 
 Replace `mobi521...` with the recipient's public key for encryption or the
 signer's public key for verification. You can derive the public key for your own
@@ -375,7 +390,15 @@ m521.app/encrypted/v3\n
 <binary STREAM payload>
 ```
 
-The payload is:
+Signed encryption uses `m521.app/signed-encrypted/v1` as the first header line,
+with the same key wrapping and STREAM encryption. Its decrypted payload is a
+176-byte base64 signature followed by the original plaintext. The signature
+covers `mobi-521-signed-encryption-v1\0`, the canonical recipient public key,
+a null byte, and the plaintext, using the existing signing domain and algorithm.
+Binding the recipient prevents re-encryption to another recipient from retaining
+a valid sender signature. Verification requires an externally trusted sender key.
+
+The STREAM payload is:
 
 ```
 base_nonce (12 bytes)

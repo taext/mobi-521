@@ -1117,6 +1117,14 @@ mobi521 verify -p mobi521... -s document.sig document.pdf
 # Verify from stdin
 echo "hello world" | mobi521 verify -p mobi521... -s signature.txt</code></pre>
 
+      <h3>Sign and Encrypt Together (CLI)</h3>
+      <pre><code># Encrypt to the recipient and sign with your identity
+mobi521 encrypt -r mobi521... --sign sender.m521 document.pdf -o document.m521
+
+# Verify with the sender's trusted public key before writing the decrypted file
+mobi521 decrypt -i recipient.m521 --verify mobi521... document.m521 -o document.pdf</code></pre>
+      <p>The signature is encrypted with the content. The signing identity can be plain or passphrase-protected. Obtain the sender's public key through a trusted channel. Verification rejects unsigned files, wrong senders and invalid signatures before writing any plaintext. Signed encrypted files require <code>--verify</code> and cannot be opened by older clients. Ordinary encrypted files remain compatible.</p>
+
       <h3>Signature Format</h3>
       <p>Signatures are base64-encoded ECDSA signatures:</p>
       <ul>

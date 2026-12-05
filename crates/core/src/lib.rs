@@ -5,6 +5,8 @@ mod crypto_vectors;
 pub mod format;
 pub mod keys;
 pub mod signing;
+mod signed_encryption;
+pub use signed_encryption::{decrypt_verified, encrypt_signed};
 
 use thiserror::Error;
 
@@ -32,6 +34,10 @@ pub enum Error {
 /// Encrypt `plaintext` for `recipient_pubkey` (bech32-encoded).
 /// Returns the full encrypted file as bytes.
 pub fn encrypt(recipient_pubkey: &str, plaintext: &[u8]) -> Result<Vec<u8>, Error> {
+    encrypt_with_magic(recipient_pubkey, plaintext, format::MAGIC)
+}
+
+fn encrypt_with_magic(recipient_pubkey: &str, plaintext: &[u8], magic: &str) -> Result<Vec<u8>, Error> {
     use rand::RngCore;
     use rand::rngs::OsRng;
     use zeroize::Zeroizing;
@@ -50,7 +56,7 @@ pub fn encrypt(recipient_pubkey: &str, plaintext: &[u8]) -> Result<Vec<u8>, Erro
 
     // Serialise to the age-512 format
     let mut out = Vec::new();
-    format::write_encrypted(&mut out, &wrapped, &payload)?;
+    format::write_encrypted_with_magic(&mut out, &wrapped, &payload, magic)?;
     Ok(out)
 }
 
@@ -71,6 +77,10 @@ pub fn verify(public_key: &str, message: &[u8], signature_b64: &str) -> Result<(
 /// Decrypt `ciphertext` using `secret_key` (bech32-encoded).
 /// Accepts both raw binary and ASCII-armored input.
 pub fn decrypt(secret_key: &str, ciphertext: &[u8]) -> Result<Vec<u8>, Error> {
+    decrypt_with_magic(secret_key, ciphertext, format::MAGIC)
+}
+
+fn decrypt_with_magic(secret_key: &str, ciphertext: &[u8], magic: &str) -> Result<Vec<u8>, Error> {
     let sk = keys::decode_secret_key(secret_key)?;
 
     let raw: std::borrow::Cow<[u8]> = if armor::is_armored(ciphertext) {
@@ -80,7 +90,12 @@ pub fn decrypt(secret_key: &str, ciphertext: &[u8]) -> Result<Vec<u8>, Error> {
     };
 
     // Parse header + payload
-    let ef = format::parse_encrypted(&raw)?;
+    if magic == format::MAGIC && raw.starts_with(signed_encryption::MAGIC.as_bytes()) {
+        return Err(Error::InvalidSignature(
+            "signed ciphertext requires decrypt --verify <PUBKEY> (decrypt_verified)".into(),
+        ));
+    }
+    let ef = format::parse_encrypted_with_magic(&raw, magic)?;
 
     // Decode ephemeral public key
     let ephemeral_pub = keys::decode_public_key(&ef.ephemeral_pub_encoded)?;

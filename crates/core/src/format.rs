@@ -35,6 +35,15 @@ pub fn write_encrypted<W: Write>(
     wrapped: &WrappedKey,
     payload: &[u8],
 ) -> Result<(), Error> {
+    write_encrypted_with_magic(writer, wrapped, payload, MAGIC)
+}
+
+pub(crate) fn write_encrypted_with_magic<W: Write>(
+    writer: &mut W,
+    wrapped: &WrappedKey,
+    payload: &[u8],
+    magic: &str,
+) -> Result<(), Error> {
     let ephem_encoded = encode_public_key(&wrapped.ephemeral_pub);
     let enc_fk_b64 = Base64::encode_string(&wrapped.encrypted_file_key);
 
@@ -42,7 +51,7 @@ pub fn write_encrypted<W: Write>(
         .write_all(
             format!(
                 "{}\n-> p521 {}\n{}\n---\n",
-                MAGIC, ephem_encoded, enc_fk_b64
+                magic, ephem_encoded, enc_fk_b64
             )
             .as_bytes(),
         )
@@ -57,6 +66,10 @@ pub fn write_encrypted<W: Write>(
 
 /// Parse an age-512 encrypted blob.
 pub fn parse_encrypted(data: &[u8]) -> Result<EncryptedFile, Error> {
+    parse_encrypted_with_magic(data, MAGIC)
+}
+
+pub(crate) fn parse_encrypted_with_magic(data: &[u8], magic: &str) -> Result<EncryptedFile, Error> {
     // The separator between the text header and the binary payload.
     // We look for the line "---" followed by a newline.
     let separator = b"\n---\n";
@@ -80,10 +93,10 @@ pub fn parse_encrypted(data: &[u8]) -> Result<EncryptedFile, Error> {
         )));
     }
 
-    if lines[0] != MAGIC {
+    if lines[0] != magic {
         return Err(Error::Format(format!(
             "bad magic: expected '{}', got '{}'",
-            MAGIC, lines[0]
+            magic, lines[0]
         )));
     }
 

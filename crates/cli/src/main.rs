@@ -82,6 +82,10 @@ enum Command {
         #[arg(short = 'r', long, value_name = "PUBKEY")]
         recipient: Option<String>,
 
+        /// Sign before encryption using an identity file or raw private key
+        #[arg(long, value_name = "IDENTITY")]
+        sign: Option<String>,
+
         /// Write ciphertext to FILE
         #[arg(short = 'o', long, value_name = "FILE")]
         output: Option<PathBuf>,
@@ -108,6 +112,10 @@ enum Command {
         /// $XDG_CONFIG_HOME/mobi521 (or ~/.config/mobi521).
         #[arg(short = 'i', long, value_name = "IDENTITY")]
         identity: Option<String>,
+
+        /// Require signed ciphertext and verify against this trusted sender public key
+        #[arg(long, value_name = "PUBKEY")]
+        verify: Option<String>,
 
         /// Write plaintext to FILE
         #[arg(short = 'o', long, value_name = "FILE")]
@@ -324,6 +332,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
 
         Command::Encrypt {
             recipient,
+            sign,
             output,
             no_armor,
             message,
@@ -341,7 +350,14 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 let use_clip = input.is_none() && std::io::IsTerminal::is_terminal(&std::io::stdin());
                 (read_input(input)?, use_clip)
             };
-            let ciphertext = mobi521_core::encrypt(&pubkey, &plaintext)?;
+            let ciphertext = match sign {
+                Some(identity) => mobi521_core::encrypt_signed(
+                    &pubkey,
+                    &resolve_identity(&identity)?,
+                    &plaintext,
+                )?,
+                None => mobi521_core::encrypt(&pubkey, &plaintext)?,
+            };
             if no_armor {
                 write_output(output, &ciphertext, use_clipboard)?;
             } else {
@@ -352,6 +368,7 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
 
         Command::Decrypt {
             identity,
+            verify,
             output,
             input,
         } => {
@@ -362,7 +379,14 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             // Only use clipboard if no input file AND stdin is a TTY (not piped)
             let use_clipboard = input.is_none() && std::io::IsTerminal::is_terminal(&std::io::stdin());
             let ciphertext = read_input(input)?;
-            let plaintext = mobi521_core::decrypt(&secret_key, &ciphertext)?;
+            let plaintext = match verify {
+                Some(pubkey) => {
+                    let plaintext = mobi521_core::decrypt_verified(&secret_key, &pubkey, &ciphertext)?;
+                    eprintln!("Signature valid.");
+                    plaintext
+                }
+                None => mobi521_core::decrypt(&secret_key, &ciphertext)?,
+            };
             write_output(output, &plaintext, use_clipboard)?;
         }
 
@@ -800,6 +824,7 @@ complete -c mobi521 -n "__fish_seen_subcommand_from keygen" -s h -l help -d "Pri
 
 # encrypt options
 complete -c mobi521 -n "__fish_seen_subcommand_from encrypt" -s r -l recipient -r -d "Recipient's public key"
+complete -c mobi521 -n "__fish_seen_subcommand_from encrypt" -l sign -r -d "Signing identity"
 complete -c mobi521 -n "__fish_seen_subcommand_from encrypt" -s o -l output -rF -d "Write ciphertext to file"
 complete -c mobi521 -n "__fish_seen_subcommand_from encrypt" -l no-armor -d "Output raw binary"
 complete -c mobi521 -n "__fish_seen_subcommand_from encrypt" -s m -l message -r -d "Encrypt string directly"
@@ -807,6 +832,7 @@ complete -c mobi521 -n "__fish_seen_subcommand_from encrypt" -s h -l help -d "Pr
 complete -c mobi521 -n "__fish_seen_subcommand_from encrypt" -F -d "Input file"
 
 # decrypt options
+complete -c mobi521 -n "__fish_seen_subcommand_from decrypt" -l verify -r -d "Trusted sender public key"
 complete -c mobi521 -n "__fish_seen_subcommand_from decrypt" -s i -l identity -rF -d "Identity file or key"
 complete -c mobi521 -n "__fish_seen_subcommand_from decrypt" -s o -l output -rF -d "Write plaintext to file"
 complete -c mobi521 -n "__fish_seen_subcommand_from decrypt" -s h -l help -d "Print help"
