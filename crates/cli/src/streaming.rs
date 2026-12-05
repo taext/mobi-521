@@ -20,7 +20,12 @@ fn source(path: Option<&Path>) -> io::Result<impl BufRead + '_> {
 }
 
 pub fn encrypt(key: &str, input: Option<&Path>, output: Option<&Path>, raw: bool) -> Result<()> {
-    let input = source(input)?;
+    let total = input.and_then(|path| fs::metadata(path).ok().map(|metadata| metadata.len()));
+    let progress = Progress::new(total);
+    let input = ProgressReader {
+        inner: source(input)?,
+        progress: &progress,
+    };
     let write = |destination: &mut dyn Write| -> Result<()> {
         let mut destination = BufWriter::new(destination);
         if raw {
@@ -36,9 +41,69 @@ pub fn encrypt(key: &str, input: Option<&Path>, output: Option<&Path>, raw: bool
             writeln!(destination, "{FOOTER}")?;
         }
         destination.flush()?;
+        progress.finish()?;
         Ok(())
     };
     publish(output, write)
+}
+
+struct ProgressReader<'a, R> {
+    inner: R,
+    progress: &'a Progress,
+}
+
+struct Progress {
+    total: Option<u64>,
+    read: std::cell::Cell<u64>,
+    last_drawn: std::cell::Cell<u64>,
+}
+
+impl Progress {
+    fn new(total: Option<u64>) -> Self {
+        Self {
+            total,
+            read: std::cell::Cell::new(0),
+            last_drawn: std::cell::Cell::new(0),
+        }
+    }
+
+    fn increment(&self, amount: u64) {
+        let current = self.read.get().saturating_add(amount);
+        self.read.set(current);
+        if current.saturating_sub(self.last_drawn.get()) >= 1024 * 1024 {
+            self.draw(false);
+        }
+    }
+
+    fn draw(&self, done: bool) {
+        let count = self.read.get();
+        let message = if let Some(total) = self.total {
+            if total == 0 {
+                format!("{count} bytes")
+            } else {
+                let percent = count.saturating_mul(100).checked_div(total).unwrap_or(100).min(100);
+                format!("{percent:3}% {count}/{total} bytes")
+            }
+        } else {
+            format!("{count} bytes encrypted")
+        };
+        eprint!("\r{message}{}", if done { "\n" } else { "" });
+        let _ = io::stderr().flush();
+        self.last_drawn.set(count);
+    }
+
+    fn finish(&self) -> io::Result<()> {
+        self.draw(true);
+        Ok(())
+    }
+}
+
+impl<R: Read> Read for ProgressReader<'_, R> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let count = self.inner.read(buffer)?;
+        self.progress.increment(count as u64);
+        Ok(count)
+    }
 }
 
 pub fn decrypt(key: &str, input: Option<&Path>, output: Option<&Path>) -> Result<()> {
