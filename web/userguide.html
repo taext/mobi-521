@@ -406,7 +406,7 @@
 <header>
   <div class="container">
     <h1>mobi-521 User Guide</h1>
-    <p>Encrypt, decrypt, sign, and verify with mobi-521 v0.7.3.</p>
+    <p>Encrypt, decrypt, sign, and verify with mobi-521 v0.7.5.</p>
     <div class="breadcrumb">
       <a href="https://v1d.dk/mobi-521">Home</a>
       <span>›</span>
@@ -1431,10 +1431,9 @@ cargo build --release -p mobi521
       <h3>Performance Issues</h3>
 
       <h4>Large Files</h4>
-      <p>The CLI reads the input into memory and builds the output in memory. Prefer a release build and check available RAM and disk space before processing large files:</p>
+      <p>The CLI streams ordinary encryption and decryption from files and pipes in both binary and ASCII armor formats. Decryption stages plaintext in a private temporary file and releases it after checking the entire input. Make sure the destination directory (or the system temporary directory for standard output) has room for the plaintext. Signed encryption, signature verification, and clipboard operations still buffer their input in memory.</p>
       <ul>
         <li>Ensure you're using release builds (<code>--release</code> flag)</li>
-        <li>Check available disk space for output files</li>
         <li>Monitor system resources (CPU, RAM, disk I/O)</li>
       </ul>
 

@@ -11,6 +11,7 @@ use arboard::Clipboard;
 use zeroize::Zeroizing;
 
 mod protected_identity;
+mod streaming;
 mod qr;
 mod pdf;
 #[cfg(feature = "server")]
@@ -342,6 +343,12 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 Some(r) => r,
                 None => default_recipient()?,
             };
+            if sign.is_none()
+                && message.is_none()
+                && (input.is_some() || !io::IsTerminal::is_terminal(&io::stdin()))
+            {
+                return streaming::encrypt(&pubkey, input.as_deref(), output.as_deref(), no_armor);
+            }
             // Determine plaintext source: --message flag, input file, or clipboard/stdin
             let (plaintext, use_clipboard) = if let Some(msg) = message {
                 (msg.into_bytes(), false)
@@ -378,6 +385,9 @@ fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             };
             // Only use clipboard if no input file AND stdin is a TTY (not piped)
             let use_clipboard = input.is_none() && std::io::IsTerminal::is_terminal(&std::io::stdin());
+            if verify.is_none() && !use_clipboard {
+                return streaming::decrypt(&secret_key, input.as_deref(), output.as_deref());
+            }
             let ciphertext = read_input(input)?;
             let plaintext = match verify {
                 Some(pubkey) => {

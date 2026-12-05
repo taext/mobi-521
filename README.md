@@ -1,4 +1,4 @@
-# mobi-521 v0.7.4
+# mobi-521 v0.7.5
 
 <img src="web/mobi-521-logo-samurai.png" alt="mobi-521 logo" width="400" align="left" style="margin-right: 16px;">
 

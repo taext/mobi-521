@@ -14,7 +14,7 @@ use crate::Error;
 const HKDF_INFO: &[u8] = b"m521.app/encrypted/v3";
 const FILE_KEY_LEN: usize = 32;
 /// Plaintext bytes per STREAM chunk (64 KiB, matching the age spec).
-const CHUNK_SIZE: usize = 65536;
+pub(crate) const CHUNK_SIZE: usize = 65536;
 
 /// Derive the per-chunk nonce from `base` by XORing the counter into bytes
 /// 8–11 and the is-final flag into byte 7.
@@ -23,7 +23,7 @@ const CHUNK_SIZE: usize = 65536;
 ///   [0..7]  — base bytes (untouched by counter/flag)
 ///   [7]     — XOR'd with 0x01 for the final chunk, 0x00 otherwise
 ///   [8..12] — XOR'd with `counter` as big-endian u32
-fn chunk_nonce(base: &[u8; 12], counter: u32, is_final: bool) -> Nonce {
+pub(crate) fn chunk_nonce(base: &[u8; 12], counter: u32, is_final: bool) -> Nonce {
     let mut n = *base;
     n[7] ^= if is_final { 1u8 } else { 0u8 };
     let cb = counter.to_be_bytes();

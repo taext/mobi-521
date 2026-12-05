@@ -5,6 +5,8 @@ mod crypto_vectors;
 pub mod format;
 pub mod keys;
 pub mod signing;
+mod streaming;
+pub use streaming::{decrypt_from, encrypt_to};
 mod signed_encryption;
 pub use signed_encryption::{decrypt_verified, encrypt_signed};
 
@@ -12,6 +14,9 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum Error {
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
+
     #[error("invalid key: {0}")]
     InvalidKey(String),
 

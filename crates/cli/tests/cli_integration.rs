@@ -847,6 +847,40 @@ fn decrypt_fails_on_corrupted_ciphertext() {
 }
 
 #[test]
+fn incomplete_stream_preserves_destination_and_emits_no_stdout() {
+    use mobi521_core::keys::{encode_public_key, encode_secret_key, KeyPair};
+
+    let tmp = TempDir::new().unwrap();
+    let destination = tmp.path().join("existing.txt");
+    fs::write(&destination, b"keep this").unwrap();
+    let keys = KeyPair::generate();
+    let public = encode_public_key(&keys.public);
+    let secret = encode_secret_key(&keys.secret);
+    let mut raw = mobi521_core::encrypt(&public, &vec![42; 150_000]).unwrap();
+    let armor = mobi521_core::armor::armor(&raw);
+    let footer = format!("{}\n", mobi521_core::armor::FOOTER);
+    let missing_footer = armor.strip_suffix(footer.as_str()).unwrap();
+    raw.pop();
+
+    for incomplete in [raw.as_slice(), missing_footer.as_bytes()] {
+        mobi521()
+            .args(["decrypt", "-i", &secret])
+            .write_stdin(incomplete.to_vec())
+            .assert()
+            .failure()
+            .stdout("");
+        mobi521()
+            .args(["decrypt", "-i", &secret, "-o"])
+            .arg(&destination)
+            .write_stdin(incomplete.to_vec())
+            .assert()
+            .failure()
+            .stdout("");
+        assert_eq!(fs::read(&destination).unwrap(), b"keep this");
+    }
+}
+
+#[test]
 fn encrypt_without_recipient_and_no_default_fails() {
     // Ensure no default recipient is configured
     let tmp = TempDir::new().unwrap();
