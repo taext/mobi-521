@@ -12,3 +12,26 @@ CLAUDE.md
 build_webapp_and_copy_to_droplet
 web/sw.js
 .venv/
+
+.clj-kondo/
+.idea/
+.ipynb_checkpoints/
+.lsp/
+26-05-01-verification-idea.md
+Crimson Mobi-521 Samurai Brushstroke.png
+HARDENING.md
+Untitled.ipynb
+codex-session-01a22bcc-7383-7110-8b35-1d777bf77d8a.md
+codex-session-01a22c29-cdb8-7c90-9dd5-9f052c0d2463.md
+codex-session-01a22c61-7d31-7021-aaa9-1c05b3cca574.md
+codex-session-01a22de5-3249-7cb3-97f4-2c177405ded3.md
+codex-session-01a22de5-3249-7cb3-97f4-2c177405ded3_2.md
+commands_to_install_from_gitea_pypi
+crates/python/__pycache__/
+crates/python/tests/__pycache__/
+logo/ChatGPT Image Apr 15, 2026, 06_37_33 AM.png
+logo/ChatGPT Image Apr 15, 2026, 06_41_46 AM.png
+logo/ChatGPT Image Apr 15, 2026, 06_50_25 AM.png
+result
+run_all_tests
+session-ses_21bc.md
