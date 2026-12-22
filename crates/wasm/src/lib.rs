@@ -48,6 +48,32 @@ pub fn decrypt(private_key: &str, data: &[u8]) -> Result<Vec<u8>, JsValue> {
         .map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
+/// Sign and encrypt `data` for `recipient_pubkey` using `signer_secret`.
+/// Returns the encrypted file as an ASCII-armored string.
+#[wasm_bindgen]
+pub fn encrypt_signed(
+    recipient_pubkey: &str,
+    signer_secret: &str,
+    data: &[u8],
+) -> Result<String, JsValue> {
+    let ct = mobi521_core::encrypt_signed(recipient_pubkey, signer_secret, data)
+        .map_err(|e| JsValue::from_str(&e.to_string()))?;
+    Ok(mobi521_core::armor::armor(&ct))
+}
+
+/// Decrypt armored or binary `data` and verify against the trusted `signer_pubkey`.
+/// Returns plaintext as a `Uint8Array` only after successful signature verification.
+/// Unsigned ciphertext and invalid signatures produce a JS error.
+#[wasm_bindgen]
+pub fn decrypt_verified(
+    recipient_secret: &str,
+    signer_pubkey: &str,
+    data: &[u8],
+) -> Result<Vec<u8>, JsValue> {
+    mobi521_core::decrypt_verified(recipient_secret, signer_pubkey, data)
+        .map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
 /// Sign `message` with `private_key` (bech32-encoded P-521 secret key).
 ///
 /// Returns a base64-encoded ECDSA-P521-SHA512 signature string.
@@ -172,6 +198,54 @@ mod tests {
 
         let result = decrypt(&kp.private_key, b"not valid ciphertext");
         assert!(result.is_err(), "decrypt with invalid ciphertext should fail");
+    }
+
+    #[wasm_bindgen_test]
+    fn signed_encryption_roundtrip() {
+        let recipient = KeyPair::generate();
+        let signer = KeyPair::generate();
+        let public = encode_public_key(&recipient.public);
+        let secret = encode_secret_key(&recipient.secret);
+        let signer_public = encode_public_key(&signer.public);
+        let signer_secret = encode_secret_key(&signer.secret);
+
+        for plaintext in [vec![], (0..=255).collect(), vec![42; 150_000]] {
+            let armored = encrypt_signed(&public, &signer_secret, &plaintext).unwrap();
+            assert!(armored.starts_with("-----BEGIN MOBI-521 ENCRYPTED FILE-----"));
+            assert_eq!(
+                decrypt_verified(&secret, &signer_public, armored.as_bytes()).unwrap(),
+                plaintext
+            );
+            let binary =
+                mobi521_core::encrypt_signed(&public, &signer_secret, &plaintext).unwrap();
+            assert_eq!(
+                decrypt_verified(&secret, &signer_public, &binary).unwrap(),
+                plaintext
+            );
+            assert!(decrypt(&secret, armored.as_bytes()).is_err());
+        }
+    }
+
+    #[wasm_bindgen_test]
+    fn verified_decryption_rejects_invalid_inputs() {
+        let recipient = KeyPair::generate();
+        let signer = KeyPair::generate();
+        let public = encode_public_key(&recipient.public);
+        let secret = encode_secret_key(&recipient.secret);
+        let signer_public = encode_public_key(&signer.public);
+        let signer_secret = encode_secret_key(&signer.secret);
+        let armored = encrypt_signed(&public, &signer_secret, b"secret").unwrap();
+
+        assert!(decrypt_verified(&secret, &public, armored.as_bytes()).is_err());
+        assert!(decrypt_verified(&signer_secret, &signer_public, armored.as_bytes()).is_err());
+        let unsigned = encrypt(&public, b"secret").unwrap();
+        assert!(decrypt_verified(&secret, &signer_public, unsigned.as_bytes()).is_err());
+        let mut binary = mobi521_core::encrypt_signed(&public, &signer_secret, b"secret").unwrap();
+        *binary.last_mut().unwrap() ^= 1;
+        assert!(decrypt_verified(&secret, &signer_public, &binary).is_err());
+        assert!(decrypt_verified(&secret, &signer_public, b"invalid ciphertext").is_err());
+        assert!(encrypt_signed("invalid key", &signer_secret, b"secret").is_err());
+        assert!(encrypt_signed(&public, "invalid key", b"secret").is_err());
     }
 
     // ========================================================================

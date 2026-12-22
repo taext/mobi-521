@@ -2,6 +2,13 @@
 
 All notable changes to mobi-521 will be documented in this file.
 
+## [0.7.6] - 2026-12-22
+
+### Added
+
+- WASM exports `encrypt_signed` for ASCII-armored signed encryption and `decrypt_verified` for decryption that returns plaintext only after the core verifies the trusted signer's signature.
+- WASM tests cover signed encryption roundtrips and rejection of incorrect keys, unsigned ciphertext, and tampered data.
+
 ## [0.7.4] - 2026-12-05
 
 ### Added

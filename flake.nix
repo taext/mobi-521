@@ -20,7 +20,7 @@
       in {
         packages.default = pkgs.rustPlatform.buildRustPackage {
           pname = "mobi521";
-          version = "0.7.5";
+          version = "0.7.6";
 
           src = ./.;
 

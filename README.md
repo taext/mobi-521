@@ -1,4 +1,4 @@
-# mobi-521 v0.7.5
+# mobi-521 v0.7.6
 
 <img src="web/mobi-521-logo-samurai.png" alt="mobi-521 logo" width="400" align="left" style="margin-right: 16px;">
 
@@ -285,12 +285,14 @@ wasm-pack build crates/wasm --target web --out-dir ../../web/pkg
 | `keygen()` | — | `{ publicKey, privateKey }` |
 | `encrypt(pubkey, data)` | Bech32m pubkey, `Uint8Array` | ASCII-armored string |
 | `decrypt(privkey, data)` | Bech32m privkey, `Uint8Array` of armored or binary ciphertext | `Uint8Array` |
+| `encrypt_signed(recipient_pubkey, signer_secret, data)` | Bech32m recipient public key, signer secret key, `Uint8Array` | ASCII-armored string |
+| `decrypt_verified(recipient_secret, signer_pubkey, data)` | Bech32m recipient secret key, trusted signer public key, `Uint8Array` of armored or binary ciphertext | `Uint8Array` after signature verification, or throws |
 | `sign(privkey, message)` | Bech32m privkey, `Uint8Array` | base64 signature |
 | `verify(pubkey, message, sig)` | Bech32m pubkey, `Uint8Array`, base64 signature | `true` or throws |
 
 **Example:**
 ```javascript
-import init, { keygen, encrypt, decrypt, sign, verify } from './pkg/mobi521_wasm.js';
+import init, { keygen, encrypt, decrypt, encrypt_signed, decrypt_verified, sign, verify } from './pkg/mobi521_wasm.js';
 
 await init();
 
@@ -304,6 +306,14 @@ const ciphertext = encrypt(publicKey, plaintext);
 // Decrypt
 const decrypted = decrypt(privateKey, new TextEncoder().encode(ciphertext));
 console.log(new TextDecoder().decode(decrypted));
+
+// Sign and encrypt; return plaintext only after verifying the trusted signer
+const signer = keygen();
+const signedCiphertext = encrypt_signed(publicKey, signer.privateKey, plaintext);
+const verified = decrypt_verified(
+  privateKey, signer.publicKey, new TextEncoder().encode(signedCiphertext)
+);
+console.log(new TextDecoder().decode(verified));
 
 // Sign & verify
 const message = new TextEncoder().encode("Sign this");
