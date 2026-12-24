@@ -2,6 +2,14 @@
 
 All notable changes to mobi-521 will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- Redesigned the web tools around the Ronin artwork with a full-screen desktop wallpaper, responsive forms, and locally hosted Noto fonts.
+- Added direct tool links, message/file input switches, and a visibility toggle for generated private keys.
+- Included the new web assets and supporting pages in the Docker image.
+
 ## [0.7.6] - 2026-12-22
 
 ### Added

@@ -1,0 +1,91 @@
+@font-face {
+  font-family: 'Ronin Display';
+  src: url('assets/fonts/NotoSerifDisplay.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Ronin Sans';
+  src: url('assets/fonts/NotoSans.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+/* Shared tool pages, based on the mockups in /mockups. */
+:root, [data-theme="light"] {
+  --bg: #fff3e1; --surface: #fffdf8; --surface2: #f7ead6;
+  --text: #171714; --text-muted: #615a50; --border: #867b6c;
+  --border-soft: #cabbA5; --accent: #c9250b; --accent-dim: #f5d6c9;
+  --red: #bd210e; --radius: 5px; --radius-sm: 5px;
+}
+[data-theme="dark"] {
+  --bg: #201e1a; --surface: #292722; --surface2: #353027;
+  --text: #f7efdf; --text-muted: #bfb4a1; --border: #877c6a;
+  --border-soft: #51493c; --accent: #f16b4b; --accent-dim: #542a20;
+}
+body { font-family: 'Ronin Sans', sans-serif; padding: 0 24px; font-size: 17px; background: var(--bg); }
+.container { max-width: 1500px; position: relative; min-height: 100vh; display: flex; flex-direction: column; }
+.app-header { position: relative; z-index: 1; display: flex; align-items: center; gap: 5vw; min-height: 90px; border-bottom: 2px solid var(--text); margin: 0; padding: 10px 60px 10px 18px; text-align: left; }
+.brand { display: flex; align-items: center; gap: 16px; color: var(--text); text-decoration: none; font-size: clamp(24px, 3.2vw, 44px); font-weight: 850; letter-spacing: -2px; white-space: nowrap; }
+.enso { display: block; width: 65px; height: 65px; border: 7px solid #ca2b13; border-right: 3px solid transparent; border-bottom-width: 4px; border-radius: 48% 53% 45% 51%; transform: rotate(-25deg); box-shadow: inset 2px 0 #ca2b13; }
+.tabs { border: 0; background: transparent; gap: 28px; flex: 1; }
+.tab-btn { flex: initial; border: 0; border-bottom: 5px solid transparent; padding: 13px 3px 9px; font-size: clamp(15px, 1.8vw, 25px); font-weight: 550; color: var(--text); border-radius: 0; white-space: nowrap; }
+.tab-btn.active { color: var(--text); background: transparent; border-bottom-color: var(--accent); }
+.tab-btn:hover { background: transparent; color: var(--accent); }
+.theme-toggle { position: absolute; right: 32px; top: 24px; background: transparent; border: 0; box-shadow: none; font-size: 26px; }
+.landscape { position: fixed; pointer-events: none; z-index: 0; inset: 0; background: url('Ronin Beneath the Red Sun.png') right center / cover no-repeat; }
+[data-theme="dark"] .landscape { opacity: .27; }
+.card { flex: 1; overflow: visible; border: 0; box-shadow: none; border-radius: 0; background: transparent; position: relative; z-index: 1; padding: 0 28px; }
+.panel { width: 51%; padding: 44px 0 55px; }
+h1 { display: flex; align-items: center; gap: 18px; font: 500 clamp(42px, 5.5vw, 84px)/1.15 'Ronin Display', serif; letter-spacing: -2px; margin: 10px 0 38px; white-space: nowrap; }
+.seal { background: #c82b14; color: #fff5e3; border-radius: 6px; padding: 5px; font-size: 29px; line-height: 1; letter-spacing: 0; writing-mode: vertical-rl; }
+label { text-transform: none; letter-spacing: 0; font-size: 19px; color: var(--text); margin-bottom: 10px; font-weight: 650; }
+input[type="text"], input[type="password"], textarea { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 14px 17px; font: 400 18px/1.5 'Ronin Sans', sans-serif; box-shadow: none; }
+input[type="password"] { width: 100%; font-size: 18px; }
+textarea { min-height: 205px; }
+input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 3px; }
+button { font-size: 16px; border: 1px solid var(--border); background: transparent; color: var(--text); padding: 11px 18px; box-shadow: none; }
+button.primary { background: #ce260b; border-color: #b91f0a; color: white; padding: 13px 26px; font-size: 21px; }
+button.primary:hover { background: #ae210c; }
+button.ghost { border-color: transparent; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.row { gap: 12px; flex-wrap: wrap; }
+.field { margin-bottom: 19px; }
+.input-modes { display: flex; border-bottom: 1px solid var(--border); margin: 24px 0; gap: 20px; }
+.input-modes button { border: 0; border-bottom: 4px solid transparent; border-radius: 0; font-size: 20px; padding: 12px 20px; }
+.input-modes button.active { color: var(--accent); border-bottom-color: var(--accent); }
+.key-box, .key-box.private { background: transparent; border: 0; padding: 0; margin-bottom: 38px; }
+.key-label { color: var(--text); font-size: 27px; text-transform: none; letter-spacing: 0; margin-bottom: 15px; font-weight: 700; }
+.key-label small { font-size: 16px; color: var(--text-muted); font-weight: 400; margin-left: 12px; }
+.private .key-label small { color: var(--red); }
+.key-val { background: var(--surface); border: 1px solid var(--border); padding: 13px 16px; font-size: 16px; margin-bottom: 16px; border-radius: 5px; overflow-wrap: anywhere; }
+.secret-display { position: relative; }
+.secret-display .key-val { padding-right: 50px; }
+.masked { -webkit-text-security: disc; }
+.reveal-key { position: absolute; top: 3px; right: 3px; border: 0; padding: 9px 12px; }
+#tab-sign textarea { min-height: 75px; }
+#tab-sign .divider { color: var(--text); font-size: 24px; text-transform: capitalize; }
+.file-drop { min-height: 205px; display: flex; align-items: center; justify-content: center; background: var(--surface); }
+footer { position: relative; z-index: 1; border-top: 2px solid var(--text); padding: 15px; display: flex; justify-content: space-between; gap: 20px; font-size: 17px; }
+footer a { color: var(--text); text-decoration: none; }
+[hidden] { display: none !important; }
+@media (min-width: 1500px) { .theme-toggle { right: calc((100vw - 1500px) / 2 + 32px); } }
+@media (max-width: 1000px) {
+  .app-header { gap: 24px; flex-wrap: wrap; padding-right: 45px; }
+  .tabs { gap: 18px; } .enso { width: 42px; height: 42px; }
+  .panel { width: 62%; } .landscape { opacity: .65; }
+  h1 { font-size: 48px; } .card { padding: 0 10px; }
+}
+@media (max-width: 680px) {
+  body { padding: 0 16px; } .app-header { padding: 12px 0 0; gap: 10px; }
+  .brand { font-size: 30px; } .theme-toggle { top: 20px; right: 20px; }
+  .tabs { flex-basis: 100%; gap: 0; justify-content: space-between; overflow-x: auto; }
+  .tab-btn { font-size: 14px; padding: 12px 4px; }
+  .landscape { display: none; } .panel { width: 100%; padding: 25px 0 35px; }
+  .card { padding: 0; } h1 { font-size: 42px; white-space: normal; margin-bottom: 28px; }
+  .seal { font-size: 23px; } .key-label { font-size: 24px; }
+  footer { padding: 15px 0; font-size: 13px; }
+}
+.seal { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; min-height: 46px; flex-shrink: 0; font-family: serif; }
+.key-box .key-val, .key-box.private .key-val { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

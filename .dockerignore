@@ -5,3 +5,5 @@ web/pkg/
 *.md
 flake.*
 .git/
+
+!web/assets/fonts/OFL.txt

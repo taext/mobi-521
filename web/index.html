@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -420,41 +420,34 @@
       font-weight: 600;
     }
   </style>
+  <link rel="stylesheet" href="tools.css?v=ronin-local-fonts-5">
 </head>
 <body>
+<div class="landscape" aria-hidden="true"></div>
 
 <button class="theme-toggle" id="theme-btn" title="Toggle light/dark mode">🌙</button>
 
 <div class="container">
 
-  <header>
-    <img src="mobi-521-logo-samurai.png" alt="mobi-521" class="logo-img" width="1536" height="1024">
-    <p class="tagline">
-      v0.7.6 <span>·</span> P-521 ECDH <span>·</span> HKDF-SHA512 <span>·</span> ChaCha20-Poly1305
-    </p>
-    <p style="text-align: center; margin-top: 0.75rem;">
-      <a href="https://github.com/taext/mobi-521/blob/main/README.md" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none; font-size: 0.82rem; transition: color var(--transition);">
-        View on GitHub →
-      </a>
-    </p>
-  </header>
-
-  <div class="card">
-
-    <div class="tabs">
+  <header class="app-header">
+    <a class="brand" href="landing.html"><span class="enso" aria-hidden="true"></span>mobi-521</a>
+    <nav class="tabs" aria-label="Tools">
       <button class="tab-btn active" data-tab="keygen">Key generation</button>
       <button class="tab-btn" data-tab="encrypt">Encrypt</button>
       <button class="tab-btn" data-tab="decrypt">Decrypt</button>
-      <button class="tab-btn" data-tab="sign">Sign & Verify</button>
-    </div>
+      <button class="tab-btn" data-tab="sign">Sign &amp; Verify</button>
+    </nav>
+  </header>
+  <main class="card">
 
     <!-- ── KEYGEN ───────────────────────────────────────────────────────── -->
     <section id="tab-keygen" class="panel active">
+      <h1>Key generation <span class="seal" aria-hidden="true">鍵</span></h1>
       <div class="loading" id="kg-loading">Generating key pair…</div>
 
       <div id="kg-result" style="display:none">
         <div class="key-box">
-          <div class="key-label">Public key — share this with senders</div>
+          <div class="key-label">Public key <small>Safe to share</small></div>
           <div class="key-val" id="kg-pub"></div>
           <div class="row">
             <button onclick="copyText('kg-pub', this)">Copy public key</button>
@@ -468,8 +461,8 @@
           </div>
         </div>
         <div class="key-box private" style="margin-top:0.6rem">
-          <div class="key-label">Private key — keep this secret</div>
-          <div class="key-val" id="kg-sec"></div>
+          <div class="key-label">Private key <small>Keep this secret</small></div>
+          <div class="secret-display"><div class="key-val masked" id="kg-sec"></div><button type="button" class="reveal-key" aria-label="Show private key" aria-pressed="false" onclick="toggleSecret(this)">◉</button></div>
           <div class="row">
             <button onclick="copyText('kg-sec', this)">Copy private key</button>
             <button onclick="downloadKey()">Download identity file</button>
@@ -495,6 +488,7 @@
 
     <!-- ── ENCRYPT ─────────────────────────────────────────────────────── -->
     <section id="tab-encrypt" class="panel">
+      <h1>Encrypt <span class="seal" aria-hidden="true">暗号</span></h1>
       <div class="field">
         <label>Recipient public key</label>
         <input type="text" id="enc-pubkey" placeholder="mobi521…" spellcheck="false" autocomplete="off">
@@ -536,9 +530,10 @@
 
     <!-- ── DECRYPT ─────────────────────────────────────────────────────── -->
     <section id="tab-decrypt" class="panel">
+      <h1>Decrypt <span class="seal" aria-hidden="true">解読</span></h1>
       <div class="field">
         <label>Private key</label>
-        <input type="text" id="dec-privkey" placeholder="MOBI521-SECRET-KEY-…" spellcheck="false" autocomplete="off">
+        <input type="password" id="dec-privkey" placeholder="MOBI521-SECRET-KEY-…" spellcheck="false" autocomplete="off">
       </div>
 
       <div class="field">
@@ -577,11 +572,12 @@
 
     <!-- ── SIGN & VERIFY ────────────────────────────────────────────────── -->
     <section id="tab-sign" class="panel">
+      <h1>Sign &amp; Verify <span class="seal" aria-hidden="true">印</span></h1>
 
       <!-- Sign -->
       <div class="field">
         <label>Private key</label>
-        <input type="text" id="sig-privkey" placeholder="MOBI521-SECRET-KEY-…" spellcheck="false" autocomplete="off">
+        <input type="password" id="sig-privkey" placeholder="MOBI521-SECRET-KEY-…" spellcheck="false" autocomplete="off">
       </div>
 
       <div class="field">
@@ -633,7 +629,8 @@
 
     </section>
 
-  </div><!-- .card -->
+  </main><!-- .card -->
+  <footer><span>♧ &nbsp; Processed locally in your browser</span><a href="userguide.html">User guide ↗</a></footer>
 </div><!-- .container -->
 
 <script src="qrcode.min.js"></script>
@@ -705,6 +702,10 @@
       switch (endpoint) {
         case 'keygen': {
           const kp = window._wasm.keygen();
+      document.getElementById('kg-sec').classList.add('masked');
+      const revealButton = document.querySelector('.reveal-key');
+      revealButton.setAttribute('aria-pressed', 'false');
+      revealButton.setAttribute('aria-label', 'Show private key');
           result = { publicKey: kp.publicKey, privateKey: kp.privateKey };
           break;
         }
@@ -763,7 +764,7 @@
   const root = document.documentElement;
   const themeBtn = document.getElementById('theme-btn');
   const saved = localStorage.getItem('mobi521-theme') ||
-    (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    'light';
   setTheme(saved);
 
   function setTheme(t) {
@@ -776,13 +777,64 @@
     setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'));
 
   /* ── tabs ─────────────────────────────────────────────────────────────── */
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  function selectTool() {
+    const tab = ['keygen', 'encrypt', 'decrypt', 'sign'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'keygen';
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      const active = btn.dataset.tab === tab;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-current', active ? 'page' : 'false');
     });
+    document.querySelectorAll('.panel').forEach(panel => panel.classList.toggle('active', panel.id === 'tab-' + tab));
+  }
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => { location.hash = btn.dataset.tab; }));
+  window.addEventListener('hashchange', selectTool);
+  selectTool();
+
+  function toggleSecret(button) {
+    const masked = document.getElementById('kg-sec').classList.toggle('masked');
+    button.setAttribute('aria-pressed', String(!masked));
+    button.setAttribute('aria-label', masked ? 'Show private key' : 'Hide private key');
+  }
+
+  // Keep the existing file handlers; changing modes clears the alternate input.
+  for (const prefix of ['enc', 'dec']) {
+    const textarea = document.getElementById(prefix + '-text');
+    const textField = textarea.closest('.field');
+    const fileField = document.getElementById(prefix + '-drop').closest('.field');
+    const divider = textField.nextElementSibling;
+    divider.hidden = true;
+    divider.style.display = 'none';
+    const modes = document.createElement('div');
+    modes.className = 'input-modes';
+    modes.setAttribute('role', 'group');
+    modes.setAttribute('aria-label', 'Input type');
+    const setMode = file => {
+      textField.hidden = file;
+      fileField.hidden = !file;
+      if (file) textarea.value = '';
+      else {
+        document.getElementById(prefix + '-file').value = '';
+        document.getElementById(prefix + '-fname').textContent = '';
+        if (prefix === 'enc' && window._inputModesReady) { encFileBytes = null; encFileName = null; }
+      }
+      modes.querySelectorAll('button').forEach((button, index) => {
+        button.classList.toggle('active', Boolean(index) === file);
+        button.setAttribute('aria-pressed', String(Boolean(index) === file));
+      });
+    };
+    for (const [index, title] of [prefix === 'enc' ? 'Message' : 'Ciphertext', 'File'].entries()) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.textContent = title;
+      button.addEventListener('click', () => setMode(Boolean(index)));
+      modes.append(button);
+    }
+    textField.before(modes);
+    setMode(false);
+  }
+  window._inputModesReady = true;
+  document.querySelectorAll('.field > label').forEach(label => {
+    const input = label.parentElement.querySelector('input, textarea');
+    if (input) label.htmlFor = input.id;
   });
 
   /* ── drag-over ────────────────────────────────────────────────────────── */
@@ -1127,6 +1179,10 @@
     document.getElementById('kg-loading').classList.remove('visible');
     try {
       const kp = window._wasm.keygen();
+      document.getElementById('kg-sec').classList.add('masked');
+      const revealButton = document.querySelector('.reveal-key');
+      revealButton.setAttribute('aria-pressed', 'false');
+      revealButton.setAttribute('aria-label', 'Show private key');
       document.getElementById('kg-pub').textContent = kp.publicKey;
       document.getElementById('kg-sec').textContent = kp.privateKey;
       document.getElementById('kg-result').style.display = 'block';

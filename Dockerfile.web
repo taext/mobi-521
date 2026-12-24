@@ -34,6 +34,15 @@ RUN touch crates/core/src/lib.rs crates/cli/src/main.rs crates/wasm/src/lib.rs \
 COPY web/index.html          web/index.html
 COPY web/mobi-521-logo-samurai.png web/mobi-521-logo-samurai.png
 COPY web/qrcode.min.js       web/qrcode.min.js
+COPY web/tools.css           web/tools.css
+COPY ["web/Ronin Beneath the Red Sun.png", "web/"]
+COPY web/assets/fonts/       web/assets/fonts/
+COPY web/landing.html        web/landing.html
+COPY web/userguide.html      web/userguide.html
+COPY web/ecc-explained.html  web/ecc-explained.html
+COPY web/assets/*.svg        web/assets/
+COPY web/example-keycard.pdf web/example-keycard.pdf
+COPY web/sw.js               web/sw.js
 
 # ── Stage 2: serve with nginx + TLS ───────────────────────────────────────────
 FROM nginx:alpine
